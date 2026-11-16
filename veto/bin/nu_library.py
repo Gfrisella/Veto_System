@@ -30,6 +30,7 @@ from veto import paths
 from fastveto import decay
 
 GENIE = str(paths.PROJECT_DIR / "bin/genie.sh")
+GEVGEN_TIMEOUT = int(os.environ.get("VETO_GEVGEN_TIMEOUT", "1800"))   # s per gevgen / gntpc call (D6: one point hung)
 SPL = paths.interactions_data() / "genie/gxspl-fvs.xml"
 TUNE = "G18_02a_00_000"
 # ISSUES D6 (11 Nov 2026): 1 - 400 GeV in 5 % steps (was 1 - 500 GeV, 36 points = 19 %)
@@ -46,22 +47,34 @@ NEUTRAL = [22, 111, 130, 310, 2112, 3122, 12, 14, 16]
 def run_point(job):
     """gevgen + gntpc for one (energy, neutrino, nucleus); returns the gst path (or None)."""
     ie, E, nu, tgt, n, seed, outdir = job
-    stem = Path(outdir) / f"nu{nu}_t{tgt}_e{ie}"
+    stem = Path(outdir) / f"nu{nu}_t{tgt}_E{E:.6g}"   # by energy, not grid index: the 5 % grid reuses indices (D6)
     gst = Path(f"{stem}.gst.root")
     if gst.exists() and gst.stat().st_size > 1000:
         return job, str(gst)
     for attempt in range(3):
-        r = subprocess.run([GENIE, "gevgen", "-n", str(n), "-p", str(nu), "-t", str(tgt), "-e", str(E), "-r", str(ie),
+        # D6 (16 Nov 2026): a hung gevgen (nu_mu on Na-23 at 1 GeV, 12 Nov) raised TimeoutExpired and killed the whole
+        # build; now a timeout counts as a failed attempt and the next one runs with another seed
+        Path(f"{stem}.ghep.root").unlink(missing_ok=True)
+        try:
+            subprocess.run([GENIE, "gevgen", "-n", str(n), "-p", str(nu), "-t", str(tgt), "-e", str(E), "-r", str(ie),
                             "--seed", str(seed + 7919 * attempt), "--tune", TUNE, "--cross-sections", str(SPL),
                             "--message-thresholds", "Messenger_laconic.xml", "-o", f"{stem}.ghep.root"],
-                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=3600)
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=GEVGEN_TIMEOUT)
+        except subprocess.TimeoutExpired:
+            print(f"  gevgen timeout: nu {nu} target {tgt} E {E:g} GeV, attempt {attempt}", flush=True)
+            continue
         if Path(f"{stem}.ghep.root").exists():
-            subprocess.run([GENIE, "gntpc", "-i", f"{stem}.ghep.root", "-f", "gst", "-o", str(gst),
-                            "--message-thresholds", "Messenger_laconic.xml"],
-                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=3600)
+            try:
+                subprocess.run([GENIE, "gntpc", "-i", f"{stem}.ghep.root", "-f", "gst", "-o", str(gst),
+                                "--message-thresholds", "Messenger_laconic.xml"],
+                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=GEVGEN_TIMEOUT)
+            except subprocess.TimeoutExpired:
+                print(f"  gntpc timeout: nu {nu} target {tgt} E {E:g} GeV, attempt {attempt}", flush=True)
+                gst.unlink(missing_ok=True)
             Path(f"{stem}.ghep.root").unlink(missing_ok=True)
             if gst.exists():
                 return job, str(gst)
+    print(f"  point dropped after 3 attempts: nu {nu} target {tgt} E {E:g} GeV", flush=True)
     return job, None
 
 
