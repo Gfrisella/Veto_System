@@ -34,7 +34,16 @@ SHARED = os.environ.get("VETO_SHARED", "/disk/lhcb_data/sqasim")   # Shah Rukh's
 OUT = Path(os.environ.get("ROCK_LIB", f"{SHARED}/rock_dis/library"))    # /disk/lhcb_data = /disk/gfs_lhcb (the
 MU_LIB = Path(os.environ.get("ROCK_MU_LIB", paths.mu_library()))   # only its Pythia 6 part is used (same in every copy)
 #                                                            Geant4 container mounts only the first name)
-IE_LIB = list(range(10, 50, 3))                    # mu_library grid indices: 2.05, 3.13, ... 327.6 GeV (x 1.52)
+def _ie_lib():
+    """mu_library grid indices of the rock energies. Old 50-point grid: 2.05, 3.13, ... 327.6 GeV (x 1.52). Since 2026-12-01
+    (Guglielmo: same 2 % grid as every library) every grid point with 2 <= E <= 400 GeV."""
+    E = np.load(MU_LIB)["E_grid"]
+    if len(E) == 50:
+        return list(range(10, 50, 3))
+    return [i for i, e in enumerate(E) if 2.0 - 1e-9 <= e <= 400.0 + 1e-9]
+
+
+IE_LIB = _ie_lib()
 ALPHA = np.geomspace(0.003, 0.6, 8)                # rad
 N_EVENTS = {0: 20000, 1: 5000}                     # per (energy, angle) and part
 EXIT_MIN = 1e-3                                    # GeV kinetic: charged exits stored above this
@@ -199,7 +208,7 @@ def combine(a):
         remap = -np.ones(len(keep), int); remap[idx] = np.arange(len(idx))
         xev = remap[z["x_ev"]]
         cnt = np.bincount(xev, minlength=len(idx))
-        ev["ie"].append(np.full(len(idx), ie, np.int8)); ev["ia"].append(np.full(len(idx), ia, np.int8))
+        ev["ie"].append(np.full(len(idx), ie, np.int16)); ev["ia"].append(np.full(len(idx), ia, np.int8))
         ev["comp"].append(np.full(len(idx), comp, np.int8)); ev["depth"].append(z["depth"][idx]); ev["nu"].append(z["nu"][idx])
         ev["first"].append((nx + np.cumsum(cnt) - cnt).astype(np.int64)); ev["n"].append(cnt.astype(np.int32))
         nx += len(xev)
@@ -211,7 +220,8 @@ def combine(a):
     ev = {k: np.concatenate(v) for k, v in ev.items()}; xs = {k: np.concatenate(v) for k, v in xs.items()}
     have = [i for i in IE_LIB if i in g4_xs]                     # all of them once every part is in
     pos = {i: k for k, i in enumerate(have)}
-    ev["ie"] = np.array([pos.get(int(i), -1) for i in ev["ie"]], np.int8)      # index into E below
+    lut = -np.ones(max(have + [int(ev["ie"].max())]) + 1, np.int16); lut[have] = np.arange(len(have))
+    ev["ie"] = lut[ev["ie"]]                                      # index into E below (int16: 268 energies on the 2 % grid)
     keep_ev = ev["ie"] >= 0
     if not keep_ev.all():                                         # partial: drop events of energies without a Geant4 part
         rows_keep = np.repeat(keep_ev, ev["n"])

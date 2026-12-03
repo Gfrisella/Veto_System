@@ -82,6 +82,16 @@ def nu_library() -> Path:
     return interactions_data() / "genie" / "nu_library.npz"
 
 
+def mu_library_v0stable() -> Path:
+    """Iron muon-DIS library with K_S / Lambda left undecayed (2 % grid since 2026-12-02)."""
+    return interactions_data() / "dis" / "mu_library_iron_v0stable.npz"
+
+
+def rock_library() -> Path:
+    """Cavern-rock interaction library (bin/rock_library.py), 2 % grid 2-400 GeV since 2026-12-02."""
+    return interactions_data() / "rock_2pct" / "rock_library.npz"
+
+
 def apply_file(kind: str, design: str) -> Path:
     """Cached per-design interaction file: kind "mu" (bin/muon_dis_apply.py) or "nu" (bin/nu_dis_apply.py)."""
     return interactions_data() / {"mu": "dis", "nu": "genie"}[kind] / f"apply_{design}.npz"

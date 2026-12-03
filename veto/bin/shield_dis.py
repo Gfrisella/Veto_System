@@ -60,8 +60,8 @@ NU_STORES = paths.interactions_data() / "neutrinos2026"      # Shah Rukh 2026-11
 MU_SPLIT = "geant4"                           # D3 (decided 2026-11-09): Geant4 muonNuclear (natural-validated); pythia = systematic
 BEND_PARENT = True                            # D4: parent muon bent by the MS7 field (si.curved_points)
 NU_FLAVOURS = (14, -14, 12, -12, 16, -16)     # D4: every flavour that has a store and an iron library entry
-MU_LIB = paths.PROJECT_DIR / "data/interactions/dis/mu_library_iron.npz"
-NU_LIB = paths.interactions_data() / "genie/nu_library_v2.npz"   # GENIE v2 (Shah Rukh 2026-11-09): Fe56, all 6 flavours
+MU_LIB = paths.mu_library()
+NU_LIB = paths.nu_library()   # GENIE 2 % library (2026-12-02, was v2 of 2026-11-09): Fe56, all 6 flavours
 NU_STORE_PREFIX = NU_STORES / "store"         # stores <prefix>_nu<pdg> (bin/nu_prepare.py)
 
 
@@ -411,7 +411,7 @@ def main():
     g.add_argument("--v0-tally", action="store_true", help="record every V0 created in the iron (cpp/g4shield v0_tally, "
                    "D16) -> shield_<kind><tag>_v0tally.npz")
     g.add_argument("--v0-copies", type=int, default=1, help="forced vessel decays per V0 at the plane (weight / copies)")
-    g.add_argument("--mu-lib", help="muon DIS library (default data/interactions/dis/mu_library_iron.npz; "
+    g.add_argument("--mu-lib", help="muon DIS library (default data/interactions/dis/mu_library.npz = 2 % grid, all materials; "
                    "mu_library_iron_v0stable.npz keeps K_S, Lambda for Geant4 to transport and decay)")
     a = ap.parse_args()
     prepare(a) if a.cmd == "prepare" else generate(a)
