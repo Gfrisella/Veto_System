@@ -461,7 +461,10 @@ def evaluate_remote(designs, proxy_port, host, workers, n_signal, seed=1):
         return evaluate_slurm(designs, workers, n_signal, seed)
     run = (f"OMP_NUM_THREADS=1 {EXEC} evolve/evaluate_designs.py --workers {workers} "
            f"--n-signal {n_signal} --seed {seed} --inputs {EVAL_DATA['inputs']} --prep-tag '{EVAL_DATA['prep_tag']}'")
-    if host == "local":
+    if host == "here":                    # 25 Nov 2026: this node, own python + env.sh (no container), e.g. the GPU nodes' CPUs
+        run_here = run.replace(EXEC, "python3")
+        cmd = ["bash", "-c", f"cd {VETO} && export VETO_THREADS=1 && source bin/batch/env.sh >/dev/null 2>&1 && export PYTHONPATH=lib:evolve:bin && {run_here}"]   # 1 thread per worker (env.sh: 8 outside Slurm; 25 Nov 2026 overload)
+    elif host == "local":
         cmd = ["bash", "-c", f"cd {VETO} && {run}"]
     else:
         cmd = ["ssh", "-J", f"127.0.0.1:{proxy_port}", host, f"cd {REMOTE_VETO} && {run}"]

@@ -224,6 +224,8 @@ def parse_pins(items):
     for it in items:
         k, v = it.split("=", 1)
         spec = GENES[k]
+        if spec[0] == "choice":                       # 25 Nov 2026: match the choice's own type (v0_min_hits is int)
+            v = next((c for c in spec[1] if str(c) == v), v)
         pins[k] = (v.lower() in ("1", "true", "on", "yes")) if spec[0] == "bool" else v if spec[0] == "choice" else float(v)
         if spec[0] == "choice" and v not in spec[1]:
             raise SystemExit(f"--pin {k}: {v} not in {spec[1]}")
@@ -257,13 +259,18 @@ def main():
     ap.add_argument("--dry-run", action="store_true", help="make and check generation-1 children, evaluate nothing")
     ap.add_argument("--pin", nargs="*", default=[], metavar="GENE=VALUE",
                     help="genes held fixed in the seeds and every child, e.g. v0_pmax_on=1 (19 Nov 2026)")
+    ap.add_argument("--tile-limit-mhz", type=float, default=None, help="per-channel tile limit for the optimisation (25 Nov 2026)")
+    ap.add_argument("--tile-soft", type=float, default=None, help="soft tile penalty: points per 100 %% over the limit (25 Nov 2026)")
+    ap.add_argument("--bkg-sigma", type=float, default=0.0,
+                    help="reward uses N + bkg_sigma x sigma_N (low-statistics guard, 25 Nov 2026); 0 = N")
     ap.add_argument("--w-single-bounced", type=float, default=0.0,
                     help="objective weight of the untagged single bounced-SST1 fraction (0 = off)")
     args = ap.parse_args()
 
     ev.EVAL_DATA.update(inputs=args.inputs, prep_tag=args.prep_tag)
     objective.INPUTS = args.inputs
-    objective.configure(bkg_estimate=args.bkg_estimate, w_single_bounced=args.w_single_bounced)
+    objective.configure(bkg_estimate=args.bkg_estimate, w_single_bounced=args.w_single_bounced, bkg_sigma=args.bkg_sigma,
+                        tile_channel_limit_hz=(args.tile_limit_mhz * 1e6 if args.tile_limit_mhz else None), w_rate_tile_soft=args.tile_soft)
     pins = parse_pins(args.pin)
     rng = random.Random(args.seed)
     max_cost = args.max_cost if args.max_cost is not None else budget.budget_drachma()

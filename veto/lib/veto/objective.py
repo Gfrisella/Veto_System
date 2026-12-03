@@ -100,6 +100,12 @@ class ObjectiveConfig:
     cost_slope: float = 2.0           # sensitivity: points per MCHF up to cost_knee_kchf
     cost_slope_high: float = 4.0      # sensitivity: points per MCHF above it
     cost_knee_kchf: float = 5000.0
+    tile_channel_limit_hz: float = None   # 25 Nov 2026 (Guglielmo, optimisation only): per-channel limit of the 2 x 2 cm tiles (tile2) only
+                                      # instead of the technology values (1 / 2.5 MHz); None = technology values
+    w_rate_tile_soft: float = None    # 25 Nov 2026: soft penalty for the 2 x 2 cm tiles (tile2) only, w x (peak / limit - 1) points, no step, design stays feasible;
+                                      # None = the hard penalty as for every plane
+    bkg_sigma: float = 0.0            # 25 Nov 2026 (Guglielmo, GA re-run): the reward uses N + bkg_sigma x sigma_N (low-statistics
+                                      # guard: a design resting on a one-event hole of a weighted sample does not win); 0 = N
     # D1 / D2 (2026-11-05): separate weights for the two jobs of the veto, and neutrino DIS IN THE HELIUM counted less.
     #   background sources enter N weighted: neutrino DIS in the helium w_src_nu_helium (Guglielmo: 0.01; nothing comes
     #   in, an upstream veto cannot tag it, D2); every other source (combinatorial pairs, muon DIS anywhere, neutrino DIS
@@ -200,8 +206,14 @@ def rate_penalty(res, cfg=ObjectiveConfig()):
         tech = TECHNOLOGIES.get(pl["technology"]) if pl["technology"] else None
         checks = [(pl["peak_hz_cm2"], pl["max_rate_hz_cm2"], "Hz/cm2"),
                   (pl["peak_channel_hz"], tech and tech.get("max_channel_rate"), "Hz/channel")]
-        for peak, limit, unit in checks:
+        is_tile = pl["technology"] == "tile2"          # 25 Nov 2026 (Guglielmo): only the 2 x 2 cm tiles; 4 x 4 cm keep 1 MHz, hard
+        if is_tile and cfg.tile_channel_limit_hz:
+            checks[1] = (checks[1][0], cfg.tile_channel_limit_hz, checks[1][2])
+        for k, (peak, limit, unit) in enumerate(checks):
             if limit and peak > cfg.rate_margin * limit:
+                if is_tile and k == 1 and cfg.w_rate_tile_soft is not None:     # soft: in rate points, not infeasible
+                    p += cfg.w_rate_tile_soft * (peak / (cfg.rate_margin * limit) - 1) / cfg.w_rate
+                    continue
                 p += 1 + cfg.rate_slope * (peak / (cfg.rate_margin * limit) - 1)
                 over.append(f"{pl['plane']}: {peak:.3g} > {cfg.rate_margin:g} x {limit:.3g} {unit}")
     return p, over
@@ -302,6 +314,8 @@ def score(res, stats, cfg=ObjectiveConfig()):
     n_bkg_raw = sum(v for v, _ in sources.values())                      # physical events / 15 y
     n_bkg = sum(src_w[k] * v for k, (v, _) in sources.items())           # weighted by origin (D1 / D2): the reward's N
     n_bkg_err = math.sqrt(sum((src_w[k] * e) ** 2 for k, (_, e) in sources.items()))
+    if cfg.bkg_sigma:                                                  # low-statistics guard (25 Nov 2026)
+        n_bkg = n_bkg + cfg.bkg_sigma * n_bkg_err
     t_bkg, dt_dn = background_term(n_bkg, bg["events_15y_before"] + n_bkg, cfg)
     t_bkg_err = dt_dn * n_bkg_err
     clipped = sg["FP"] > cfg.sig_loss_max
