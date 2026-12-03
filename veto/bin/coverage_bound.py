@@ -41,6 +41,7 @@ import numpy as np
 
 from veto import evstore as es
 from veto import geometry as G
+from veto import paths
 from veto import interactions as ix
 from veto.config import SPILLS_15Y
 
@@ -187,7 +188,7 @@ def store(a):
 
 def rockflux(a):
     import rock_apply as ra
-    lib = ra.Library(a.library)
+    lib = ra.Library(a.library or str(paths.rock_library()))
     files = sorted(glob.glob(f"{a.dir}/seed_*.npz"))[:a.seeds]
     S = len(files)
     acc = {}
