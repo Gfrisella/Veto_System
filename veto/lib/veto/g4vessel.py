@@ -90,8 +90,10 @@ def transport_parts(g4, part, inters):
 def tracks_from_g4(g, part, charge):
     """Charged tracks of the Geant4-transported interactions in interactions.charged_tracks' format.
     g: the saved crossings (transport_parts, concatenated); part: the fastveto part table; charge: pdg -> charge.
-    A track = a charged particle crossing SST1 (plane 0); good = in the SST1 acceptance, p > 1 GeV and the same
-    Geant4 track crosses the timing detector (plane 1) inside it. v = the production point of its origin particle
+    A track = a charged particle crossing the SST1 plane (plane 0, any x, y); good = GOOD TRACK (since 2026-11-23):
+    p > 1 GeV, inside the straw aperture at all 4 stations (counted by field-map transport from its Geant4 SST1
+    state, spectrometer.good_track_acceptance; the planes SST2-4 are not recorded) and the same Geant4 track crosses the
+    timing detector (plane 1) inside it. v = the production point of its origin particle
     (a decay product keeps its ancestor's: the kink is not modelled in the reco); secondaries (row -1) start at
     their SST1 point."""
     q_all = charge(g["pdg"])
@@ -107,6 +109,11 @@ def tracks_from_g4(g, part, charge):
     v = np.where((row >= 0)[:, None], part["v"][np.maximum(row, 0)], b)
     beam = np.where(row >= 0, part["beam"][np.maximum(row, 0)], False)
     acc = (np.abs(b[:, 0]) < geo.SST1_HALF_X) & (np.abs(b[:, 1]) < geo.SST1_HALF_Y)
-    good = acc & (np.linalg.norm(p, axis=1) > 1) & reach_td
+    good = (np.linalg.norm(p, axis=1) > 1) & reach_td
+    if good.any():                                   # all 4 straw stations (field map from the Geant4 SST1 state)
+        from . import spectrometer
+        gi = np.nonzero(good)[0]
+        n_st = spectrometer.good_track_acceptance(b[gi], p[gi], q_all[s1][gi])[1]
+        good[gi] = n_st >= geo.N_STATIONS_GOOD
     return dict(row=row, inter=g["inter"][s1].astype(np.int64), q=q_all[s1], beam=beam.astype(bool), v=v, p=p, b=b,
                 acc=acc, good=good)

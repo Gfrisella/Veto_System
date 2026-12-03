@@ -256,7 +256,10 @@ def main():
         with np.errstate(divide="ignore", invalid="ignore"):
             s = (geo.Z_SST1 - pos[:, 2]) / dirv[:, 2]
         xs, ys = pos[:, 0] + s * dirv[:, 0], pos[:, 1] + s * dirv[:, 1]
-        sst = charged & (s > 0) & (np.abs(xs) < geo.SST1_HALF_X) & (np.abs(ys) < geo.SST1_HALF_Y) & (pm > 1.0)
+        # good-track candidates (p > 1, straight line inside the straw aperture at SST1 or SST2: necessary for a good
+        # track; the good-track decision is interactions.charged_tracks)
+        from veto.spectrometer import straw_preselection
+        sst = charged & (s > 0) & straw_preselection(pos, dirv) & (pm > 1.0)
         T["sst1_charged_p1"] += wd * sst.sum()
         nsst = np.bincount(owner[sst], minlength=M)
         nplus = np.bincount(owner[sst & (q > 0)], minlength=M); nminus = np.bincount(owner[sst & (q < 0)], minlength=M)

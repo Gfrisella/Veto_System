@@ -70,7 +70,8 @@ import numpy as np
 from veto import paths
 from veto.technology import TECHNOLOGIES
 
-TYPES = ("SST1 bounced", "SST1 p>1 GeV & timing", "SST1 other")   # tr_type 0, 1, 2 (run_reco.TYPE_NAMES)
+TYPES = ("SST1 bounced", "SST1 p>1 GeV & timing", "SST1 other")   # tr_type 0, 1, 2 (run_reco.TYPE_NAMES); keys kept for
+#   saved results: type 1 = GOOD TRACK since 2026-11-23 (p > 1, all 4 straw stations + timing detector)
 
 
 @dataclass

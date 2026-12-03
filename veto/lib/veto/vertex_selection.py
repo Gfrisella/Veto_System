@@ -1,7 +1,7 @@
 """The signal selection shared by every sample (signal decays, combinatorial pairs, interaction products).
 
-Candidates (bin/benchmark_designs.candidates, on true states): two opposite-charge tracks with p > 1 GeV in the
-SST1 and timing acceptance, DOCA < 2 cm, vertex in the vessel, true IP < IP_PRECUT = 3 m. On top (Selection):
+Candidates (bin/benchmark_designs.candidates, on true states): two opposite-charge good tracks (p > 1 GeV,
+all 4 straw stations + timing detector: spectrometer.good_track_acceptance), DOCA < 2 cm, vertex in the vessel, true IP < IP_PRECUT = 3 m. On top (Selection):
   ip_max      pointing: the IP of the two MEASURED tracks (reco.measure: position, slope and the
               momentum-dependent scattering smearing at z = 82 m) at the target plane z = -2.14 m. A decay
               of a particle from the target points back within the resolution; muons swept by the shield

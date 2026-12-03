@@ -358,8 +358,9 @@ def force_v0(inter, part, rng, copies=1, acc_cut=False, species=None, only_codes
         pz = p_d[:, 2]
         with np.errstate(divide="ignore", invalid="ignore"):
             xs = v_d[:, 0] + p_d[:, 0] / pz * (geo.Z_SST1 - v_d[:, 2]); ys = v_d[:, 1] + p_d[:, 1] / pz * (geo.Z_SST1 - v_d[:, 2])
-        good_d = (q != 0) & (pz > 0) & (np.linalg.norm(p_d[:, :3], axis=1) > 1.0) & (np.abs(xs) < 1.1 * geo.SST1_HALF_X) \
-            & (np.abs(ys) < 1.1 * geo.SST1_HALF_Y)
+        from veto.spectrometer import straw_preselection   # good-track candidates: straws at SST1 or SST2 (+ 0.2 m)
+        good_d = (q != 0) & (pz > 0) & (np.linalg.norm(p_d[:, :3], axis=1) > 1.0) \
+            & straw_preselection(v_d[:, :3], p_d[:, :3], margin=0.2)
         n_good = np.bincount(ev_d - n_inter, weights=good_d, minlength=len(rows))
         keepk = np.nonzero(n_good >= 2)[0]
         remap = np.full(len(rows), -1); remap[keepk] = np.arange(len(keepk))

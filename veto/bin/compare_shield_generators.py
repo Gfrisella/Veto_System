@@ -9,7 +9,7 @@ Per file (rates per spill = Hz at 4e13 PoT/s; files made before 2026-11-09 are r
   charged tracks at SST1 as in the FairShip comparison: straight line from their start point to z = 82 m,
   abs x < 2, abs y < 3, all p: pi, p, K, e, mu (code 3 = the interactions), "K0-decay tracks" = charged daughters of
   the forced vessel decays (code 4 rows with start z > plane + 1 cm), K_L / K_S separately.
-  "trk" rows (added 2026-11-09): the K0-decay tracks with |p| > 1 GeV seen in >= 3 of the 4 straw stations
+  "trk" rows (added 2026-11-09): the K0-decay tracks with |p| > 1 GeV seen in all 4 straw stations (>= 3 before 2026-11-23)
   (station seen = >= 1 straw hit; lib/veto/straws.py layer_states + digitize + hit_summary: FairShip strawtubes
   geometry, RK4 in the spectrometer field map, yoke losses; no scattering / fit),
   independent of the straight-line SST1 cut above; "K0 decays, 2 trk" = forced decays with >= 2 such tracks.
@@ -22,7 +22,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lib"))
 from veto import geometry as geo, spectrometer, straws
 from veto.config import POT_PER_SPILL
 
-P_MIN, N_STATIONS_MIN = 1.0, 3
+P_MIN, N_STATIONS_MIN = 1.0, geo.N_STATIONS_GOOD   # good track: all 4 stations since 2026-11-23 (was 3)
 
 
 def stations_seen(v, p, q, seed=1):
@@ -64,7 +64,7 @@ def analyse(path):
                      ("K_S-decay tracks", v0[pi] == 310)):
         m = dec & acc & ch & sel
         r[f"SST1 {lab}"] = float(w[m].sum()); r[f"SST1 {lab} MC"] = int(m.sum())
-    # 3 of 4 straw stations + p > 1 GeV
+    # all 4 straw stations + p > 1 GeV (good track)
     pabs = np.linalg.norm(p[:, :3], axis=1)
     cand = np.nonzero(dec & ch & np.isin(v0[pi], [130, 310]) & (pabs > P_MIN) & (p[:, 2] > 0)
                       & (v[:, 2] < straws.LAYER_Z[0]))[0]
@@ -75,10 +75,10 @@ def analyse(path):
     for lab, sel in (("K0-decay trk", np.isin(v0[pi], [130, 310])), ("K_L-decay trk", v0[pi] == 130),
                      ("K_S-decay trk", v0[pi] == 310)):
         m = good & sel
-        r[f"{lab} (3/4 st, p>1)"] = float(w[m].sum()); r[f"{lab} (3/4 st, p>1) MC"] = int(m.sum())
+        r[f"{lab} (4/4 st, p>1)"] = float(w[m].sum()); r[f"{lab} (4/4 st, p>1) MC"] = int(m.sum())
     ng = np.bincount(pi[good], minlength=len(code))
     two = ng >= 2
-    r["K0 decays, 2 trk (3/4 st, p>1)"] = float(w_int[two].sum()); r["K0 decays, 2 trk (3/4 st, p>1) MC"] = int(two.sum())
+    r["K0 decays, 2 trk (4/4 st, p>1)"] = float(w_int[two].sum()); r["K0 decays, 2 trk (4/4 st, p>1) MC"] = int(two.sum())
     return r
 
 

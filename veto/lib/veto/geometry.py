@@ -32,7 +32,9 @@ Z_SST1 = Z_SST[0]                    # first straw station: acceptance, measured
 Z_TIMING = 96.15 - FS_OFFSET         # 94.01, timing detector (TimeDetPoint), behind the spectrometer magnet
 
 SST1_HALF_X, SST1_HALF_Y = 2.0, 3.0          # straw station aperture (FairShip SSTScoringPoint plane 4 x 6 m)
-TIMING_HALF_X, TIMING_HALF_Y = 2.75, 3.25    # FairShip timing detector 5.5 x 6.5 m
+STRAW_HALF_X, STRAW_HALF_Y = 2.0, 3.0        # straw aperture of every station (FairShip strawtubes_config.yaml 200 x 300 cm half)
+N_STATIONS_GOOD = 4                          # GOOD TRACK = inside the straw aperture at all 4 stations + timing detector
+TIMING_HALF_X, TIMING_HALF_Y = 2.75, 3.25    # FairShip timing detector 5.5 x 6.5 m (TimeDet.DX / DY = 275 / 325 cm)
 
 OLD_Z_VESSEL = (30.6, 80.6)          # deck layout, kept for designs written in that frame (design.py)
 OLD_Z_SST1, OLD_Z_TIMING = 82.0, 94.850 - 2.14

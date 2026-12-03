@@ -756,8 +756,8 @@ def signal_from_target(n, rng, mass=1.0, m_daughter=0.106, p_range=(10.0, 100.0)
     The parent starts at the target (x = y = z = 0) with log-uniform momentum in p_range and a
     transverse momentum drawn from an exponential of mean pt_mean, so it flies nearly along the
     beam (angle ~ pt / p). It decays uniformly in z inside the vessel, isotropically in its rest
-    frame into two particles of mass m_daughter. Both must reach the SST1 acceptance with
-    p > 1 GeV, reach the timing detector (through the spectrometer field), and the pair must point back to the target
+    frame into two particles of mass m_daughter. Both must be good tracks (p > 1 GeV, inside the straw aperture at
+    all 4 stations and reaching the timing detector, through the spectrometer field), and the pair must point back to the target
     (IP < 2.5 m at z = -2.14 m); the vertex is inside the vessel by construction.
     Returns (tracks with the B state at z = 82 and the vertex, vertex z per track, event id per
     track, acceptance counts). Tracks are ordered all first daughters, then all second daughters.
@@ -793,15 +793,16 @@ def signal_from_target(n, rng, mass=1.0, m_daughter=0.106, p_range=(10.0, 100.0)
                 x82 = x_v + d[:, 0] / d[:, 2] * (geo.Z_SST1 - z_v)
                 y82 = y_v + d[:, 1] / d[:, 2] * (geo.Z_SST1 - z_v)
             acc = (d[:, 2] > 0) & (np.abs(x82) < geo.SST1_HALF_X) & (np.abs(y82) < geo.SST1_HALF_Y)
-            sel = acc & (np.linalg.norm(d, axis=1) > 1)
-            g = np.nonzero(sel & ok)[0]                # timing detector through the field (A6)
+            sel = (d[:, 2] > 0) & (np.linalg.norm(d, axis=1) > 1)
+            g = np.nonzero(sel & ok)[0]                # good track: all 4 straw stations + timing (field, A6)
+            sel[:] = False
             if len(g):
                 b82 = np.stack([x82[g], y82[g], np.full(len(g), geo.Z_SST1)], 1)
-                sel[g] = spectrometer.timing_acceptance(b82, d[g], np.full(len(g), charge))[0]
+                sel[g] = spectrometer.good_track_acceptance(b82, d[g], np.full(len(g), charge))[0]
             sel &= ok
             states.append((x82, y82, d, acc, sel))
-        acc2 = ok & states[0][3] & states[1][3]
-        sel2 = acc2 & states[0][4] & states[1][4]
+        acc2 = ok & states[0][3] & states[1][3]          # both daughters in SST1 (statistic only)
+        sel2 = ok & states[0][4] & states[1][4]          # both daughters good tracks
         tot = d1 + d2
         dz = geo.Z_TARGET - z_v
         ip = np.hypot(x_v + tot[:, 0] / tot[:, 2] * dz, y_v + tot[:, 1] / tot[:, 2] * dz)

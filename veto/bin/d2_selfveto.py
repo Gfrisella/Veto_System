@@ -92,10 +92,10 @@ def signal(name, design, cfg, rng, p_min):
     q = q.astype(float)
     b = vtx + mom / mom[:, 2:3] * (geo.Z_SST1 - vtx[:, 2:3])
     acc = (np.abs(b[:, 0]) < geo.SST1_HALF_X) & (np.abs(b[:, 1]) < geo.SST1_HALF_Y)
-    good = acc & (np.linalg.norm(mom, axis=1) > 1)
+    good = np.linalg.norm(mom, axis=1) > 1          # good track: p > 1, all 4 straw stations + timing detector
     g = np.nonzero(good)[0]
     if len(g):
-        good[g] = spectrometer.timing_acceptance(b[g], mom[g], q[g])[0]
+        good[g] = spectrometer.good_track_acceptance(b[g], mom[g], q[g])[0]
     good &= np.asarray(ev["in_vessel"]).astype(bool)[idx]
     t = dict(row=np.arange(len(q)), inter=idx, q=q, beam=np.zeros(len(q), bool), v=vtx, p=mom, b=b, acc=acc, good=good)
     sel, pair, vertex = ix.select(t, n, cfg=cfg, rng=rng)

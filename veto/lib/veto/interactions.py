@@ -9,7 +9,7 @@ final-state particles (pdg, momentum, production point, beam = the scattered muo
              z = 30.6 m state (its row of the muon dataset), kinks at the interaction vertex and goes on to
              z = 82 m, so the parent's real hits upstream of the vertex are digitised
   selection  as the combinatorial pairs (bin/benchmark_designs.candidates): two opposite-charge tracks of the
-             same interaction with p > 1 GeV in the SST1 and timing acceptance, DOCA < 2 cm, vertex in the
+             same interaction that are good tracks (p > 1 GeV, all 4 straw stations + timing detector), DOCA < 2 cm, vertex in the
              vessel, IP < 2.5 m. No time-coincidence factor: the particles of one interaction are in time.
              Then, as for every sample (RecoConfig): measured IP < ip_max (0.1 m) and at most max_tracks (2)
              tracks in the SST1 acceptance in the event (a two-body decay has two; interactions usually more).
@@ -51,8 +51,10 @@ def target_name(code, design):
 
 
 def charged_tracks(part, g4=None):
-    """Charged final-state particles moving downstream, as straight lines to SST1 (state B, z = geometry.Z_SST1), with
-    the SST1 / timing acceptance of the vertex tracks (timing detector through the spectrometer field map). Returns a dict of arrays (one row per particle)."""
+    """Charged final-state particles moving downstream, as straight lines to SST1 (state B, z = geometry.Z_SST1).
+    acc = inside the SST1 aperture; good = GOOD TRACK: p > 1 GeV, inside the straw aperture at all 4 stations
+    and reaching the timing detector (spectrometer.good_track_acceptance, field map; SST1 itself is not required).
+    Returns a dict of arrays (one row per particle)."""
     q = charge(part["pdg"])
     p, v = part["p"][:, :3], part["v"]
     keep = np.nonzero((q != 0) & (p[:, 2] > 0) & (v[:, 2] < geo.Z_SST1))[0]
@@ -60,11 +62,11 @@ def charged_tracks(part, g4=None):
     b = v + p / p[:, 2:3] * (geo.Z_SST1 - v[:, 2:3])
     pt = np.linalg.norm(p, axis=1)
     acc = (np.abs(b[:, 0]) < geo.SST1_HALF_X) & (np.abs(b[:, 1]) < geo.SST1_HALF_Y)
-    good = acc & (pt > 1)
-    if good.any():                      # timing detector through the spectrometer field (ISSUES A6)
+    good = pt > 1
+    if good.any():                      # all 4 straw stations + timing detector, through the field (A6)
         from . import spectrometer
         g = np.nonzero(good)[0]
-        good[g] = spectrometer.timing_acceptance(b[g], p[g], q[keep][g])[0]
+        good[g] = spectrometer.good_track_acceptance(b[g], p[g], q[keep][g])[0]
     out = dict(row=keep, inter=part["int"][keep], q=q[keep], beam=part["beam"][keep], v=v, p=p, b=b, acc=acc, good=good)
     if g4 is None:
         return out

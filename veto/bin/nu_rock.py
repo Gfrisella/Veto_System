@@ -344,7 +344,8 @@ def combine(a):
     with np.errstate(divide="ignore", invalid="ignore"):
         s = (geo.Z_SST1 - pos[:, 2]) / dirv[:, 2]
     xs_, ys_ = pos[:, 0] + s * dirv[:, 0], pos[:, 1] + s * dirv[:, 1]
-    sst = charged & (s > 0) & (np.abs(xs_) < geo.SST1_HALF_X) & (np.abs(ys_) < geo.SST1_HALF_Y) & (pm > 1.0)
+    from veto.spectrometer import straw_preselection   # good-track candidates: inside the straws at SST1 or SST2
+    sst = charged & (s > 0) & straw_preselection(pos, dirv) & (pm > 1.0)
     entv = np.zeros(len(pos), bool)
     cand = np.nonzero(charged & (dirv[:, 2] > 0))[0]
     for st in np.arange(0.05, 70, 0.1):

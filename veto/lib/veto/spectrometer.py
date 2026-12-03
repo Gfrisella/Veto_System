@@ -14,6 +14,8 @@ A track is LOST when it meets |B| > YOKE_B (it is in the magnet iron) or turns b
 
     to_z(pos, mom, q, z)                  states at plane z (arrays (n, 3), q (n,))
     timing_acceptance(pos, mom, q)        mask: reaches the timing detector inside its aperture, not lost
+    good_track_acceptance(pos, mom, q)    GOOD TRACK geometry: all 4 straw stations (|x| < 2, |y| < 3) + timing detector
+    straw_preselection(pos, mom)          straight-line necessary condition (inside at SST1 or SST2), for pre-selections
 """
 
 from functools import lru_cache
@@ -189,10 +191,60 @@ def to_z(pos, mom, q, z, step=STEP, field=None, device=None):
 
 def timing_acceptance(pos, mom, q, **kw):
     """Tracks (state downstream of the vessel, at or before SST1) that reach the timing detector inside its
-    aperture without entering the magnet iron. Returns (mask, x_t, y_t)."""
+    aperture without entering the magnet iron. Returns (mask, x_t, y_t). This is NOT the good-track definition
+    (it checks no straw station): use good_track_acceptance."""
     p_t, _, lost = to_z(pos, mom, q, geo.Z_TIMING, **kw)
     acc = ~lost & (np.abs(p_t[:, 0]) < geo.TIMING_HALF_X) & (np.abs(p_t[:, 1]) < geo.TIMING_HALF_Y)
     return acc, p_t[:, 0], p_t[:, 1]
+
+
+PRESEL_MARGIN = 0.10   # m, straight-line pre-selection at SST1 / SST2 (fringe field upstream of SST2 bends < 0.03 m at 1 GeV)
+
+
+def straw_preselection(pos, mom, margin=PRESEL_MARGIN):
+    """Necessary condition for a good track, without the field: forward, and the straight line inside the straw aperture
+    (+ margin) at SST1 or SST2. Any good track (n_min >= 3; default all 4) is inside at SST1 or SST2, both upstream of the magnet: a superset.
+    pos, mom: (n, 3), states at or upstream of SST1. For production pre-selections and to skip the RK4."""
+    pos, mom = np.asarray(pos, np.float64), np.asarray(mom, np.float64)
+    fwd = mom[:, 2] > 0
+    out = np.zeros(len(pos), bool)
+    with np.errstate(divide="ignore", invalid="ignore"):
+        for z in geo.Z_SST[:2]:
+            x = pos[:, 0] + mom[:, 0] / mom[:, 2] * (z - pos[:, 2])
+            y = pos[:, 1] + mom[:, 1] / mom[:, 2] * (z - pos[:, 2])
+            out |= fwd & (np.abs(x) < geo.STRAW_HALF_X + margin) & (np.abs(y) < geo.STRAW_HALF_Y + margin)
+    return out
+
+
+def good_track_acceptance(pos, mom, q, n_min=None, **kw):
+    """GOOD-TRACK geometry (veto definition since 2026-11-23): inside the straw aperture (|x| < STRAW_HALF_X,
+    |y| < STRAW_HALF_Y) at >= n_min (geometry.N_STATIONS_GOOD = 4) of the 4 straw stations Z_SST, AND reaching the
+    timing detector inside its aperture, without entering the magnet iron. RK4 in the field map, station to station.
+    SST1 alone is NOT required. The momentum cut (p > 1 GeV) stays with the callers.
+    pos, mom (n, 3) [m, GeV]: states at or upstream of SST1; q (n,): charge.
+    Returns (mask, n_stations (n,) int8, x_t, y_t) with x_t, y_t at the timing detector (NaN if not propagated)."""
+    n_min = geo.N_STATIONS_GOOD if n_min is None else n_min
+    pos, mom, q = np.asarray(pos, np.float64), np.asarray(mom, np.float64), np.asarray(q, np.float64)
+    n = len(pos)
+    good, n_st = np.zeros(n, bool), np.zeros(n, np.int8)
+    x_t, y_t = np.full(n, np.nan), np.full(n, np.nan)
+    cand = np.nonzero(straw_preselection(pos, mom))[0]
+    if not len(cand):
+        return good, n_st, x_t, y_t
+    p, m, c = pos[cand], mom[cand], q[cand]
+    alive = np.ones(len(cand), bool)
+    cnt = np.zeros(len(cand), np.int8)
+    for z in geo.Z_SST:
+        p, m, lost = to_z(p, m, c, z, **kw)
+        alive &= ~lost
+        cnt += (alive & (np.abs(p[:, 0]) < geo.STRAW_HALF_X) & (np.abs(p[:, 1]) < geo.STRAW_HALF_Y)).astype(np.int8)
+    p, m, lost = to_z(p, m, c, geo.Z_TIMING, **kw)
+    alive &= ~lost
+    td = alive & (np.abs(p[:, 0]) < geo.TIMING_HALF_X) & (np.abs(p[:, 1]) < geo.TIMING_HALF_Y)
+    good[cand] = td & (cnt >= n_min)
+    n_st[cand] = cnt
+    x_t[cand], y_t[cand] = p[:, 0], p[:, 1]
+    return good, n_st, x_t, y_t
 
 
 def charge_of_pdg(pdg):

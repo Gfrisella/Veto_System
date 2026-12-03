@@ -4,7 +4,7 @@ the rock (bin/rock_apply.py muon draws, bin/nu_rock.py neutrino draws) instead o
 term of bin/run_reco.py evaluate: candidate cuts (DOCA < 2 cm, vertex in the vessel, true IP < 3 m), measured IP < cfg.ip_max,
 veto (reco.run_events, own hits + accidental hits), rate = sum of pair weights x 2 dt / spill.
 
-Populations (good tracks: p > 1 GeV, SST1 and timing acceptance): the SST1 muons of the muon dataset (weights per spill) and
+Populations (good tracks: p > 1 GeV, all 4 straw stations + timing detector): the SST1 muons of the muon dataset (weights per spill) and
 the rock tracks (one row per particle, weight per spill of 4e13 of its draw). Pairs: muon x rock (every pair: independent
 sources) and rock x rock from different draws; the pairs within one draw are the rock vertex term (bin/rock_select.py).
 The muon x muon term is recomputed from the reco inputs with the same code for the ratio.

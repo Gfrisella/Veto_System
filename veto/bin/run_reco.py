@@ -31,7 +31,8 @@ from veto import budget, shield_strips
 from veto import paths, reco
 from veto.config import DEFAULT_CONFIG
 
-TYPE_NAMES = {0: "SST1 bounced", 1: "SST1 p>1 GeV & timing", 2: "SST1 other"}
+TYPE_NAMES = {0: "SST1 bounced", 1: "SST1 p>1 GeV & timing", 2: "SST1 other"}   # keys kept for saved results; type 1 =
+#   GOOD TRACK since 2026-11-23: p > 1 GeV, all 4 straw stations + timing detector (spectrometer.good_track_acceptance)
 from veto.config import SPILLS_15Y  # noqa: E402
 
 

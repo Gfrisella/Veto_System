@@ -3,7 +3,7 @@
 
 For every interaction ("event") of an event store / the cavern-rock draws: N_SST1 = charged particles (e, mu, pi, K, p,
 Sigma, Xi, Omega) reaching SST1, the incoming (target / scattered) muon EXCLUDED, any momentum, any timing acceptance;
-N_good = the good ones (p > 1 GeV + SST1 + timing acceptance, the vertex-track definition). Weighted rates per spill
+N_good = the good ones (p > 1 GeV, all 4 straw stations + timing detector, the vertex-track definition). Weighted rates per spill
 (4e13 PoT) of N_SST1 = 0, 1, 2, 3, >= 4, split by the store's location code, plus the combinatorial single-track
 class (N_SST1 = 1 and that track good) and the vertex class (N_good >= 2).
 

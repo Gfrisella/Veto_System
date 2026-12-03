@@ -52,7 +52,7 @@ def build(z, kind, seeds):
 
 
 def cutflow(inter, part, cfg, seed):
-    """Weighted cut flow per 15 years: >= 2 good tracks (SST1 + timing acceptance, p > 1 GeV), a vertex pair (no IP cut),
+    """Weighted cut flow per 15 years: >= 2 good tracks (p > 1 GeV, all 4 straw stations + timing detector), a vertex pair (no IP cut),
     measured IP to the target below 10 cm / 1 m / 5 m; the IP of the best pair."""
     n = len(inter["weight"])
     w15 = inter["weight"] * ix.SPILLS_15Y

@@ -3,7 +3,7 @@
 muon of the same spill ("DIS x mu"), with the veto. Replaces the out-of-repo dis_comb_pairs*.py numbers (void: they
 paired same-sign tracks, ISSUES D17).
 
-DIS tracks: the good charged tracks at SST1 (interactions.charged_tracks: SST1 + timing acceptance, p > 1 GeV) of every
+DIS tracks: the good charged tracks at SST1 (interactions.charged_tracks: p > 1 GeV, all 4 straw stations + timing detector) of every
 event of the given event stores (default: the MS7 muon chain and the vessel muon DIS on Nov-4), weight = event weight
 per spill. Multi-vertex rejection (9 Nov): only events with exactly ONE good track are used; an event with >= 2 good
 tracks forms its own vertex and, with the partner muon, has >= 3 tracks in the window (rejected). MS7 stores: the decay
