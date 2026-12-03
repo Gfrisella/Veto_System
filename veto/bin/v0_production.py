@@ -26,8 +26,8 @@ import numpy as np
 from veto import paths
 from veto.config import SPILLS_15Y
 
-LIB = paths.PROJECT_DIR / "data/interactions/dis/mu_library_iron_v0stable.npz"
-LIB_DEF = paths.PROJECT_DIR / "data/interactions/dis/mu_library_iron.npz"
+LIB = paths.mu_library_v0stable()
+LIB_DEF = paths.mu_library()
 RUNS = "/disk/lhcb_data/sqasim/workspace/uzh/Veto_System/veto/results/shield_dis/shield_muon_g4v112_s1??.npz"
 Z_END = 29.89
 F_T = 0.82          # fraction of the vertex K_L with T > 0.5 GeV (the exit-plane cut) at the MS7 energies
