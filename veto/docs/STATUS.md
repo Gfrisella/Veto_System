@@ -702,3 +702,6 @@ backgrounds; Pythia version vs the muon-flux measurement; optional J/psi-enhance
   made per spill (half in the shower), exit K_L 37 % shower; K_S / Lambda kept at the vertex: vessel decays x8-30 but none
   passes the selection (< 1e5 / 15 y each before IP vs 1.7e7 K_L). Low W: Geant4 >= x2-3 low but only ~8 % of the relevant
   K_L -> +8-15 %. K_L -> pi+ pi- added. docs/v0_production.md slides 4-6, ISSUES D16.
+
+## 2026-11-27 (Guglielmo) Master-student plan: ML layout optimisation
+- `docs/ml_layout_master_plan.md`: assessment and 12-month plan (element-level differentiable layout from a hit-incidence matrix, BO benchmark vs the GA, train/test MC split against one-event holes, Pareto front drachmas vs background vs signal lost). Pre-requisites: freeze evaluator v1, merge ga_designs.py, seed-split caches. Nothing run.

@@ -4,6 +4,26 @@ Changes to the veto optimisation code, newest first. Each entry gives the branch
 what changed. Open problems are in `ISSUES.txt`. Earlier entries (2026-10-19/20) are in this file on branch
 `veto-all-sst1`.
 
+## 2026-12-03 — 2 % / 400 GeV interaction libraries are the default (uncommitted, all checkouts)
+- Built: `dis/mu_library_2pct.npz` (339 E, 0.5-400 GeV, 10 materials), `dis/mu_library_iron_v0stable_2pct.npz`,
+  `genie/nu_library_2pct.npz` (304 E, 1-400 GeV, 15 nuclei, 6 flavours), `rock_2pct/rock_library.npz` (268 E, 2-400 GeV).
+- Compared with the old libraries (`bin/d6_compare_libraries.py`, new `bin/d6_compare_nu_libraries.py`,
+  `logs/rock2pct/compare_rock.py`): agree within the statistics, energy mismatch 6-7 % -> 0.8 % rms. Details ISSUES D6.
+- Defaults switched via symlinks `mu_library.npz`, `mu_library_iron_v0stable.npz`, `nu_library.npz`; new
+  `paths.mu_library_v0stable()`, `paths.rock_library()`; hard-coded old names replaced in shield_dis, v0_production, v0_lowW,
+  nu_dis_apply, sbt_interactions, nu_rock, rock_apply (`--library` default), coverage_bound.
+- `bin/rock_library.py`: energies = every 2 % grid point 2-400 GeV (`_ie_lib`), energy index int16 in `combine` (int8 overflowed),
+  vectorised remap; `bin/batch/rock_lib_2pct.sbatch` (array + claim dir).
+- Deleted the old and generator-variant libraries (22 GB, list in ISSUES D6). Shah Rukh's files untouched.
+- Dependent numbers not yet re-run.
+
+## 2026-12-01 — helium muon DIS in FairShip muonDis format (uncommitted, on branch `veto-v0-production`)
+
+- New `bin/he_dis_fairship.py` + `bin/he_dis_fairship.sbatch`: one muon DIS per Nov-4 vessel-DIS parent (31.9 M), crossover
+  split Geant4 He / Pythia 6 regenerated at the exact muon energy, FairShip stable list, written as FairShip `muonDis`
+  ROOT files (InMuon mother line, DISParticles, SoftParticles, + DISInfo). Split tables
+  `data/interactions/dis/he_split_tables.npz`. Output and log: `Study_on_Veto_System/Muon_DIS_Helium/` (README.md).
+
 ## 2026-11-10 — V0 tally in g4shield, V0-stable MS7 chain, low-W data, K_L -> pi+ pi- (branch `veto-v0-production`)
 
 - `cpp/g4shield.cc`: `v0_tally()` (every K_L / K_S / Lambda / Xi0 created: creator process, vertex, p, fate below cut /
