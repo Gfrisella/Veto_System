@@ -7,7 +7,7 @@ Two generators, all events stored with their energy transfer nu and hadronic mas
     on p+ and n0, W > 2 GeV (CKIN(77) default), grid energies from 2.2 GeV.
   * Geant4 11.2.2 muonNuclear (cpp/g4dis: G4KokoulinMuonNuclearXS + G4MuonVDNuclearModel, FTFP_BERT), one forced
     interaction per event, per material (nuclear break-up included, ions not kept): helium, PVC, Mylar,
-    polystyrene, silicon, PVT, air.
+    polystyrene, silicon, PVT, air, iron; aluminium and ls (SBT cells, ISSUES D19).
 Which generator covers which part is chosen when the library is loaded (fastveto.dis.MuonLibrary, split=...):
   "crossover" (default): Geant4 for nu < nu_x(E), Pythia above. nu_x(E) = where Pythia's dsigma/dnu (p + n mean)
       first reaches Geant4's (Kokoulin, helium per nucleon) above nu = 2 GeV (Pythia ramps up from W = 2 GeV and is
@@ -59,7 +59,11 @@ NU_X_MIN = 2.0
 G4_MATERIALS = {"helium": ("G4_He", 0.000166322), "pvc": ("G4_POLYVINYL_CHLORIDE", 1.30),
                 "mylar": ("G4_MYLAR", 1.40), "polystyrene": ("G4_POLYSTYRENE", 1.06), "silicon": ("G4_Si", 2.33),
                 "pvt": ("G4_PLASTIC_SC_VINYLTOLUENE", 1.032), "air": ("G4_AIR", 0.00120479),
-                "iron": ("G4_Fe", 7.874)}
+                "iron": ("G4_Fe", 7.874),
+                # D19 (16 Nov 2026), SBT as a material: AlMg4.5 cell walls / ribs as pure Al; the liquid scintillator (LAB + PPO,
+                # FairShip media.geo: H 12.16 %, C 87.84 % by mass, 0.86 g/cm^3) has no NIST material: polyethylene (CH2, H 14.4 %)
+                # stands in for its nuclei (per-nucleon muonNuclear and final states; fastveto uses its own density / Z/A)
+                "aluminium": ("G4_Al", 2.699), "ls": ("G4_POLYETHYLENE", 0.94)}
 CHUNK = 2500
 KEEP_NEUTRAL_EMIN = 0.01          # GeV kinetic, neutral particles below are dropped (charged all kept)
 NEUTRAL = [22, 111, 130, 310, 2112, 3122]

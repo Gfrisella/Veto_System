@@ -127,6 +127,9 @@ def main():
     ap.add_argument("--out", default=str(paths.interactions_data() / "genie/nu_library.npz"))
     ap.add_argument("--nuclei", type=int, nargs="+", default=NUCLEI, help="PDG codes (default: all, e.g. 1000260560)")
     ap.add_argument("--nus", type=int, nargs="+", default=NUS, help="neutrino flavours (default: 14 -14 12 -12)")
+    ap.add_argument("--task", type=int, default=None, help="array mode: generate only the points K, K+N, K+2N, ... (gst cache)")
+    ap.add_argument("--ntasks", type=int, default=1, help="array mode: number of tasks N")
+    ap.add_argument("--max-points", type=int, default=None, help="array mode: at most this many points (timing test)")
     a = ap.parse_args()
     nuclei, nus = list(a.nuclei), list(a.nus)
     t0 = time.time()
@@ -134,6 +137,14 @@ def main():
     gdir.mkdir(parents=True, exist_ok=True)
     jobs = [(ie, float(E), nu, tgt, a.n, 100000 * ie + 1000 * NUS.index(nu) + NUCLEI.index(tgt), str(gdir))
             for ie, E in enumerate(E_GRID) for nu in nus for tgt in nuclei]
+    if a.task is not None:                    # 2 % grid (Dec 2026): one Slurm array task per slice, combine afterwards
+        mine = jobs[a.task::a.ntasks][: a.max_points]
+        for j in mine:
+            t1 = time.time()
+            _, g = run_point(j)
+            print(f"point E={j[1]:.4g} nu={j[2]} tgt={j[3]}: {'ok' if g else 'FAILED'} {time.time() - t1:.0f} s", flush=True)
+        print(f"task {a.task}/{a.ntasks}: {len(mine)} points, {time.time() - t0:.0f} s", flush=True)
+        return
     with ProcessPoolExecutor(a.jobs, mp_context=mp.get_context("fork")) as ex:
         res = list(ex.map(run_point, jobs))
     failed = [j[:4] for j, g in res if g is None]
