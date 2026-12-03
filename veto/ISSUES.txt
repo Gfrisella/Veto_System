@@ -29,6 +29,19 @@ Action list, in order (re-runs need approval, see the end):
   7. side branches: D6 energy rescaling (veto-d6-energy-rescale); D2 lateral-track veto study with the signal loss;
           C9 MuonsAndMatter categorize_muons patch.
   8. after the first optimum: C3 FairShip validation of the optimised design.
+  9. TO DO (24 Nov, Guglielmo: later): track-rule window from the simulation, like the V0 rule. Now r = 5 cm + (0.5 mrad +
+          6 mrad·GeV / p)·Δz (reco.RecoConfig r0 / r_slope / r_ms, hand-set: linear sum, scattering as a kink at SST1).
+          Measure the miss of each background track's OWN UBT hit vs p, fit r(p) = k·sqrt(σ_pos² + (σ_θΔz)² + (θ0(p)Δz/√3)²)
+          + half cell diagonal (Highland θ0 ≈ 1.1 mrad·GeV / p for 50 m He); test on R2 (signal lost vs single SST1 tagged,
+          μμ, vessel μ). Estimate: window area ×0.1–0.2, signal gain up to ~2 points.
+  10. DONE 25 Nov: V0 rule p* = 0.24 GeV, p_max 25 GeV; pair-cut DOCA default 1 cm (VETO_DOCA_MAX); GA re-runs with bkg_sigma
+          and the 2 x 2 cm tile 3 MHz soft limit -> Z1' = ga10c18 (CHANGELOG 2026-11-25).
+  11. IN PROGRESS 26 Nov: common event clock for own hits (t_b). Only prepared_ms7_v0statk_x4_4st_doca1_tc.npz has trk_t_b;
+          vessel mu / nu, SBT and the other caches still to rebuild (CHANGELOG 2026-11-26).
+  12. LIBRARIES DONE 3 Dec: all mu / nu / rock libraries 0.5-400 GeV in 2 % steps are the default (see D6). He DIS FairShip
+          sample done on the 2 % tables (Muon_DIS_Helium). TO DO: re-run the mu / nu DIS, MS7, SBT, rock numbers (approval). Was: the He DIS
+          FairShip export (bin/he_dis_fairship.py) restarts on the 2 % tables. NOTE: he_dis_fairship.py and the D16 code sit
+          uncommitted on veto-v0-production in the main checkout (8 commits behind origin/main), not on this branch.
   10 Nov: D16 V0 production vs data (Geant4 agrees, Pythia x1.9): V0 tally in g4shield, MS7 chain on the V0-stable library.
   Questions to the detector colleagues (C2, C6): docs/detector_questions.md. Decided / closed: A5 flat spill, cosmics
   ignored, +x cavern wall not needed, parked shield muons accepted.
@@ -43,6 +56,11 @@ GEOMETRY (5 Nov 2026): FairShip layout (geometry_config.py 2026-0.1), target-ali
     unchanged). The stored muon states stay at 30.6 / 82.0 m (geometry.Z_STATE_A / B): every detector crossing is
     computed from them. Designs without "frame": "fairship-2026" have their fins moved +0.53 m with the vessel at load.
     EVERY result before this date (types in the stores, rate maps, reco inputs, interactions) uses the old layout.
+    23 Nov 2026: GOOD TRACK redefined (Guglielmo): p > 1 GeV, inside the straw aperture (|x| < 2, |y| < 3) at all 4
+    stations AND the timing detector (spectrometer.good_track_acceptance); SST1 + TD alone is NOT a good track.
+    All results with good tracks before 23 Nov use SST1 + TD and need a re-run (approval pending). CHANGELOG 2026-11-23.
+    1 Dec 2026 (status check): re-run DONE 23-25 Nov, results_rerun/prod_4st (tags _4st, _4st_doca1; README.md there),
+      deck numbers prod_4st/deck_numbers_4st_doca1_v024.json. Old SST1 + TD outputs kept, not overwritten.
 
 A1. Background figure of merit is saturated
     STATUS: DONE (16 Nov 2026: direct count everywhere, weighted error; factorised kept as cross-check)
@@ -777,8 +795,8 @@ D5. Muon source: enriched input disagrees with the old sample
       the MS7 K_L tail needs K_L-enriched generation (10 Nov). Not switched yet: make_peak_maps.py (reads the one-run
       Full_dataset pickle; to be fed from the store) and build_dis_parent_store.py (gamma + zeta) -> in the re-run batch.
 D6. Interaction-library approximations
-    STATUS: CLOSED (17 Nov 2026, Guglielmo: muon 5 % libraries agree with the current ones; neutrino library v2 kept, the
-      concrete 1-2 GeV GENIE hang is a known limitation of the rock-neutrino class only; see 17 Nov below)
+    STATUS: DONE 3 Dec 2026 (libraries switched; the dependent numbers still need the re-run, action item 12). Re-opened 1 Dec
+      (Guglielmo: every library rebuilt on a 2 % grid up to 400 GeV, becomes the default); was CLOSED 17 Nov.
     Final states not rescaled to the exact muon energy (15 % grid); no nuclear effects (Fermi motion,
     shadowing, re-interactions) in the Pythia part; no tau library (~1 % nu_tau in the flux)
     (docs/fastveto_physics.md "Open").
@@ -820,6 +838,34 @@ D6. Interaction-library approximations
       keep library v2 (vessel, walls, iron unaffected); record the concrete low-E GENIE hang as a known limitation of the
       rock-neutrino class. Finishing the 5 % neutrino library would be a new production (~12 h+ x 64 cores, with the
       concrete 1-2 GeV points taken from v2 or skipped): not started.
+    2-3 Dec 2026, 2 % LIBRARIES BUILT, COMPARED AND MADE THE DEFAULT (Guglielmo 1 Dec: all libraries 400 GeV max, 2 % steps;
+      old + generator variants deleted after the comparison):
+      - muon mu_library_2pct.npz (339 E, 0.5-400 GeV, 10 materials incl. aluminium, LS; 17 GB) and mu_library_iron_v0stable_2pct
+        (4.9 GB). Comparison (bin/d6_compare_libraries.py, 4e5 interactions): energy mismatch 5.8 -> 0.8 % rms, charged and V0
+        per interaction within 1-2 sigma (v0stable iron 100-400 GeV 0.0445 -> 0.0478, 2.5 sigma); rescaling no visible effect.
+      - neutrino nu_library_2pct.npz (GENIE 3.06.02 G18_02a, 304 E x 6 flavours x 15 nuclei x 2000 ev, 1-400 GeV, 19.4 GB, all
+        27 360 points incl. the concrete 1-2 GeV ones). bin/d6_compare_nu_libraries.py vs v2 (2e5 per flavour / material, He,
+        Fe, concrete): sigma new / old 0.997-1.000; V0 and charged per interaction within the statistics (60 bins, |pull| <= 2
+        in 50, max 4.7 / 4.1 where the 2000-event pools of the old grid limit; no trend); E mismatch 7.3 -> 0.8 % rms.
+        logs/libcompare2pct/nu.log.
+      - rock rock_2pct/rock_library.npz (268 E 2.04-400 GeV x 8 angles x 2 parts, 51.7 M events, 311 M exits, 1145 CPU h,
+        6.9 GB; Shah Rukh's 14-point library untouched). At the common energies sigma per m within 1 % (Pythia part +10-12 %
+        at 92 / 217 GeV, < 0.5 % of the total), charged exits > 1 GeV and V0 per event within a few %. combine fixed: energy
+        index int8 -> int16 (overflow at 128 energies). logs/rock2pct/compare_rock.log.
+      - switch: dis/mu_library.npz -> mu_library_2pct, dis/mu_library_iron_v0stable.npz -> _2pct, genie/nu_library.npz ->
+        nu_library_2pct (symlinks); paths.mu_library_v0stable(), paths.rock_library() added; shield_dis, v0_production,
+        v0_lowW, nu_dis_apply, sbt_interactions, nu_rock, rock_apply, coverage_bound use the paths helpers (all checkouts,
+        uncommitted). Deleted (22 GB): mu_library_iron, _sbt, _5pct, _iron_5pct, _iron_g4v1073/_p6q2/_p8dis/_p8full,
+        old iron_v0stable, g4_dis_sample_g4v114, he_split_tables_5/15pct, genie nu_library_iron, gxspl-fvs_v1.xml,
+        xsec_tot_v1.npz, copied/interactions/genie/nu_library.npz, our nu_library(_v2) symlinks. Scripts for the deleted
+        generator variants (p8_library, plot_dis_sigma_generators, kaon_dis_multiplicity, g4dis_dis_sample) no longer run.
+      - limitation: above 400 GeV the libraries clamp to the 400 GeV point (old: 500 GeV); the Nov-4 pool has no muon >= 400 GeV.
+    1 Dec 2026, Guglielmo: the 15 % grid (nearest-point energy error 7-9 %) and points above 400 GeV are not acceptable.
+      All libraries (mu DIS iron / He, V0-stable iron, nu GENIE) 0.5 (1) - 400 GeV in 2 % steps, same grid for every library,
+      made the default. Builders on veto-d6-energy-rescale (VETO_LIB_STEP=0.02, bin/batch/libs_2pct.sbatch,
+      bin/batch/nu_lib_2pct.sbatch; Geant4 11.2.2, Pythia 6.4.28, GENIE 3.06.02 one array task per point; the concrete
+      nuclei now from the full gxspl-fvs.xml). Old 15 % / 5 % libraries and the generator variants deleted only after the
+      new ones are built and compared. Done when: libraries built + compared, defaults switched, mu-DIS numbers re-run.
 
 D7. Interactions upstream of z = 30.6 m not simulated
     STATUS: CLOSED (17 Nov 2026, Guglielmo: rock x muon on R1 / R2 / R3 in the report, Section 6: R1 0.59 / 2.2, R2 / R3 0
@@ -1161,6 +1207,30 @@ D20. Gap between the vessel end and SST1 (no tagger there)
       (run_reco pair_muons, the factorised estimate), from S7 on the full sample.
     16 Nov 2026: closed (Guglielmo): the gap muons never form a vertex in the vessel; nothing to add.
 
+D21. Air gap between the target station and the muon-shield input plane (Nov-4 production)
+    STATUS: OPEN   PRIORITY: C (effect on the source ~1e-7); geometry alignment to be checked
+    2 Dec 2026 (Guglielmo: "there shouldn't be [an air gap]"): in the Nov-4 target production (cpp/tailgen/tailtransport.cc,
+      build_fairship, FairShip target_config.yaml commit 5987c9d) the target station is placed from the target front face
+      z = -2.14 m (MuonsAndMatter frame): plates to -0.5536, Inconel vessel to -0.4836, vacuum box with the Cu proximity
+      shielding -3.2075 -> -0.2075 m (back Cu wall -0.4575 -> -0.2075). Behind the box the code puts AIR from -0.2075 to
+      Z_IRON_END = 0 (gLayout "air"); muons are recorded at Z_PLANE = -0.0045 m and every track is killed there. So the
+      production has 20.3 cm of air between the Cu back wall and the hand-over plane, where in the real layout the
+      muon shield (or other material) should follow the target station directly.
+    Size of the effect on the source (tpc_validation runs, FairShip target, production settings; z_decay of each muon):
+      muon weight from decays in the air gap: min. bias 1.1e-7 (5e-7 above 100 GeV), charm 1.4e-10, beauty 8.9e-9, onia 0
+      (all gen 1 = long-lived decays): negligible, the 25 cm Cu back wall absorbs the hadrons. Neutrinos (Nov-9, same
+      geometry, recorded upstream of Z_PLANE): same order, negligible.
+    What still needs checking: the z of the hand-over. If the shield in FairShip starts at the back of the target-station
+      box (z_FS = 1.93 m, i.e. -0.2075 m here) and not at 0, the shield transport (MuonsAndMatter, iron from z = 0) is
+      shifted by ~20 cm with respect to the target, and the muons travel 20 cm of air instead of iron before the shield.
+      Compare FairShip geometry_config.py / ShipTargetStation.cxx (end of the target station, start of the hadron absorber /
+      MS1) with MuonsAndMatter's z = 0 and Z_PLANE.
+    Options: (a) keep the sample, document the gap (effect on the source ~1e-7); (b) if the shield should start at -0.21 m,
+      shift the hand-over plane (or the shield geometry) by the gap in the transport, no new target production needed for
+      the muons (between -0.2075 and -0.0045 m they cross only air: their states can be moved back along straight lines); (c) if material other than air belongs there, add it to
+      build_fairship for the next production.
+    Presentation (docs: ~/work_dir/Nov4_Source_Presentation, slide 9): the gap is not drawn (2 Dec 2026, on request).
+
 D19. SBT cell model: missing ingredients
     STATUS: CLOSED (17 Nov 2026, Guglielmo): decisions a-f implemented, flags on in R2 / R3 and fixed by the optimiser's
       evaluator (19b2a0b, 3851a5a, e61e12e, 9f82b79); range-out muons by the mean shell energy loss; zone rule at rate x4;
@@ -1285,6 +1355,8 @@ D16. V0 production in the MS7 muon chain: checked against data (10 Nov 2026, bra
       d. K_L -> pi+ pi- (1.967e-3) added to KL_CHANNELS (lib/fastveto/decay.py; evstore picks it up).
       4 (11 Nov 2026, Guglielmo APPROVED): Pythia spread one-sided, data-based band ~ +20 % on the MS7 K_L.
     STATUS of D16: a-d DONE; open: W 3.5-5 GeV, eta', K_L tail statistics.
+    1 Dec 2026 (status check): no progress on the three open points since 17 Nov. The D16 code and figures (bin/v0_*.py,
+      bin/g4pixi.sh, docs/figures/v0_production/) are staged but NOT committed on veto-v0-production (main checkout).
     Next steps (re-runs need approval):
       1. MS7 chain on mu_library_iron_v0stable.npz (with D9 in the re-run batch).
       2. V0 tally in cpp/g4shield: every K_L / K_S / Lambda created in the iron (creator process, vertex, p, fate:

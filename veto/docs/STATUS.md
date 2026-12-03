@@ -1146,3 +1146,27 @@ draws x10-70, more seeds), waiting for the go.
   IP < 10 cm: 26 % seen by neither (112 / 432 MC, 1.9 / 15 y before tagging); nu MS7 products cross the UBT (94-96 %).
 - Caveats: straight-line products (no interactions in air / vessel wall); MS7 mu at IP < 10 cm has 2 MC events in
   ms7_muon_v0s (use the forced-decay stores). Deck: Presentation_Combinatorial/bt_beamer back-up pages 54-62.
+
+## 2026-11-23 (Guglielmo) — good-track definition changed to all 4 straw stations + timing detector
+- Code changed on `veto-nov4-source` (committed and pushed 2026-12-03), details in CHANGELOG 2026-11-23: `spectrometer.good_track_acceptance`
+  (N_STATIONS_GOOD = 4) replaces SST1 + TD in every good-track decision (charged_tracks, muon types, signal, reco signal,
+  g4vessel, d2, viz, compare_shield_generators); production pre-selections use `straw_preselection`.
+- Rock library check: good 1.90e4 -> 1.47e4 / spill (4e13); vs FairShip noSBT_full (TD hit, solid straw frames) 5.5e3 -> ours / FS 2.7 ± 0.7.
+- Why: FairShip TRY_2026_EM_noSBT_full comparison (FairShip_TRY2026_EM_SST1/comparison_noSBT): our old TD acceptance
+  accepted 2.2x more FairShip tracks than FairShip's real TD hits; FairShip's 1 m solid steel straw frames stop tracks
+  outside the 4 x 6 m straw aperture; FairShip TD is 5.5 x 6.5 m like ours.
+- NOT re-run: stores' muon types, rate maps, inputs.npz, run_reco, interactions, combinatorial, signal efficiency. Waiting for approval.
+
+## 2026-11-23 (Guglielmo) — why the GA (Z2 = ga7c3, Z3 = ga8c8) drops SBT rings 0, 1, 4 and keeps ring 2
+- Source: results_rerun/evolve/ga_20261119_115533/history.jsonl (104 individuals), sbt_firing/hits_mu_ms7.npz, muonmap.npz. No re-run.
+- Ring 0 (31.1-36.9 m): every individual with ring 0 on has SBT-material background 2.95 ± 2.99 / 15 y, with it off 0.004-0.02.
+  ONE heavy MC event (mu DIS in the SBT LS) sits in ring 0, and interactions.veto counts SBT-material events only where the
+  design has cells (D19). Removing ring 0 removes that event: N 2.2 -> 5.1 is ~14 points of the background term. It also
+  has the highest muon rate (461 kHz vs 229 for ring 2) -> most random-hit signal loss. Statistical artefact, not a measured gain.
+- Ring 1 (36.9-41.8): no background term it alone improves (.111.11111 vs ..11.11111: MS7 0.66 vs 0.62), +27 drachmas,
+  +0.3 % signal loss -> dropped.
+- Ring 2 (41.8-46.7): the MS7 mu V0 background needs at least one ring among 1-3: with rings 0-4 all off it is 1.4e4 / 15 y
+  (90 of 206 MC untagged, ga8c6), with ring 2 only 0.80 (Z2), with 1+3 0.70. Ring 2 is the cheapest single choice once ring 0
+  is out: lower muon rate (signal loss) than ring 1, and it fires on 45 % of the MS7 V0 events not seen by rings 5-9.
+- Ring 4: covers 7 % of the MS7 events not seen by 5-9, nothing else -> dropped.
+- Proposed (not run): ablation of Z2 with ring 0 / 1 / 2 toggled, and a look at the heavy SBT-LS event (more SBT-material statistics).

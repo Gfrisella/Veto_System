@@ -1,5 +1,8 @@
 # UBT / SBT distributions of the background classes (20 Nov 2026)
 
+> Note (23 Nov 2026): "good" here is the OLD definition (p > 1 GeV, SST1 + timing). The good-track definition is now
+> p > 1 GeV + all 4 straw stations + timing detector (CHANGELOG 2026-11-23); with it the rock good tracks are 1.47e4 / spill.
+
 Where and how the three background classes (plain muons, muon DIS, neutrino DIS) cross the Upstream Background Tagger (UBT)
 and the Surrounding Background Tagger (SBT) of design R2 (`designs/R2_sbt_ubt.json`, FairShip layout since 5 Nov).
 Everything here is **truth level and design-geometry only**: no reconstruction, no random hits, no tagging algorithm.

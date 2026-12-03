@@ -1,5 +1,8 @@
 # Cavern-rock combinatorial: why mu x rock is ~90x mu x mu (20 Nov 2026)
 
+> Note (23 Nov 2026): "good" here is the OLD definition (p > 1 GeV, SST1 + timing). The good-track definition is now
+> p > 1 GeV + all 4 straw stations + timing detector (CHANGELOG 2026-11-23); with it the rock good tracks are 1.47e4 / spill.
+
 Question: per 15 y, ±200 ps, before tagging, the slides show mu x mu 35.8 (pair cuts) / 2.36 (IP < 10 cm) but
 cavern rock x mu 634 / 211. Is the rock term real, overestimated or a bug?
 

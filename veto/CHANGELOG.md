@@ -4,6 +4,81 @@ Changes to the veto optimisation code, newest first. Each entry gives the branch
 what changed. Open problems are in `ISSUES.txt`. Earlier entries (2026-10-19/20) are in this file on branch
 `veto-all-sst1`.
 
+## 2026-12-03 — 2 % / 400 GeV interaction libraries are the default (uncommitted, all checkouts)
+- Built: `dis/mu_library_2pct.npz` (339 E, 0.5-400 GeV, 10 materials), `dis/mu_library_iron_v0stable_2pct.npz`,
+  `genie/nu_library_2pct.npz` (304 E, 1-400 GeV, 15 nuclei, 6 flavours), `rock_2pct/rock_library.npz` (268 E, 2-400 GeV).
+- Compared with the old libraries (`bin/d6_compare_libraries.py`, new `bin/d6_compare_nu_libraries.py`,
+  `logs/rock2pct/compare_rock.py`): agree within the statistics, energy mismatch 6-7 % -> 0.8 % rms. Details ISSUES D6.
+- Defaults switched via symlinks `mu_library.npz`, `mu_library_iron_v0stable.npz`, `nu_library.npz`; new
+  `paths.mu_library_v0stable()`, `paths.rock_library()`; hard-coded old names replaced in shield_dis, v0_production, v0_lowW,
+  nu_dis_apply, sbt_interactions, nu_rock, rock_apply (`--library` default), coverage_bound.
+- `bin/rock_library.py`: energies = every 2 % grid point 2-400 GeV (`_ie_lib`), energy index int16 in `combine` (int8 overflowed),
+  vectorised remap; `bin/batch/rock_lib_2pct.sbatch` (array + claim dir).
+- Deleted the old and generator-variant libraries (22 GB, list in ISSUES D6). Shah Rukh's files untouched.
+- Dependent numbers not yet re-run.
+- 2026-12-03: the uncommitted work of 23 Nov - 3 Dec on veto-nov4-source committed by topic (good track, 4e13 leftovers,
+  DOCA 1 cm + V0 rule, GA options, common clock, 2 % libraries, docs) and pushed; the .bak_* backups stay local.
+
+## 2026-12-01 — ISSUES.txt status check (veto-nov4-source, docs only, uncommitted)
+- ISSUES.txt brought up to date from CHANGELOG / prod_4st / memory: good-track re-run marked done (prod_4st); action list
+  items 10-12 (25 Nov V0 rule + DOCA 1 cm + GA re-runs, 26 Nov common clock, 1 Dec 2 % libraries); D6 re-opened for the
+  2 % / 400 GeV libraries; D16 note (no progress, code uncommitted on veto-v0-production). Backup ISSUES.txt.bak_20261201.
+
+## 2026-11-26 — common event clock for own hits, optional `t_b` (veto-nov4-source, uncommitted)
+- **Problem (event display, MS7 row 275):** `reco.own_hits` and `sbt.own_hits` stamped every hit with
+  t = −(path from the plane to SST1 along its own track)/c. The measured track time (`reco.measure`) was 0 for every track.
+  So every track had its own time zero at its own SST1 crossing. A hit from another track of the same interaction was off
+  in time relative to the candidate pair by that track's real arrival difference: for row 275, a μ from a π decay at 30.86
+  is stamped −2.15 ns against a true −0.6 ns. The V0 rule then rejects it, window [−1.49, +0.47] ns.
+- **Fix:** optional per-track `t_b` [ns], a time offset such that `-L(plane→B)/c + t_b` is the true hit time on the event
+  clock (reference = the candidate pair's true arrival at SST1). It is anchored at the track's start point:
+  `t_b = t0 − t_ref + |B − x0|/c`.
+  A first version used the true arrival at B instead. That put the UBT hits of slow tracks (a 1.2 GeV proton) about 50 ns
+  late, so it was superseded and its cache `_t` must not be used. It is added to
+  the own-hit times (UBT, tiles, SBT) and to the measured track time. A track's own matching is unchanged, and the V0
+  rule and SBT rules see the hits of the rest of the event on the real common clock.
+  Caches without `trk_t_b` behave exactly as before; no random draw changes.
+- **First cache:** `interactions/prepared_ms7_v0statk_x4_4st_doca1_tc.npz` (`results_rerun/common_clock/build_tb.py`,
+  from the store t0). The other caches (vessel μ/ν, SBT, …) do not have it yet.
+- Backups: `lib/veto/reco.py.bak_20261126_commonclock`, `lib/veto/sbt.py.bak_20261126_commonclock`.
+
+## 2026-11-24 — pair-cut DOCA as a setting, VETO_DOCA_MAX (veto-nov4-source, uncommitted)
+- `lib/veto/config.py`: `DOCA_MAX = float(os.environ.get("VETO_DOCA_MAX", "0.02"))`; `DEFAULT_CONFIG["doca_max"]` uses it.
+- `bin/benchmark_designs.py` `_pair_cut` (pair inputs, cross-run pairs, interaction caches via `interactions.select`,
+  signal, rock x mu, combi_single, sbt_firing) and `bin/combi_cutflow.py`: `doca < DOCA_MAX` instead of `doca < 0.02`.
+- Default unchanged (2 cm): every existing result and running job is the same. For the 1 cm production export
+  VETO_DOCA_MAX=0.01 and tag every output `_doca1` (Guglielmo, 24 Nov: whole analysis with DOCA < 1 cm).
+
+## 2026-11-23 (evening) — last hard-coded 5e13 outputs moved to 4e13 (veto-nov4-source, uncommitted)
+- `bin/source_timing_study.py`: our flux per spill of `config.POT_PER_SPILL` (was `POT = 5e13`); the enriched file's
+  weights (5e13) rescaled with `weights.source_pot` after the component identification by raw weight value (n_eff unchanged).
+- `bin/hf_decay.py`: the printed muons per spill at `POT_PER_SPILL` (the npz stores weights per proton: unchanged).
+- Unchanged on purpose: the 2018 / pool builders (build_pool, build_enriched, tail_*, charm_produce, build_compare_2018, ...)
+  write per 5e13 like the 2018 file; every reader rescales through `weights.source_pot` (D13).
+
+## 2026-11-23 — GOOD TRACK = all 4 straw stations + timing detector (was SST1 + timing) — branch `veto-nov4-source`, base b1df1bb, uncommitted
+Guglielmo: SST1 + TD is not a good track; the main definition is the 4-station filter.
+- `lib/veto/geometry.py`: `STRAW_HALF_X / Y` = 2.0 / 3.0 (every station, FairShip strawtubes_config 200 x 300 cm half),
+  `N_STATIONS_GOOD = 4`. `TIMING_HALF` 2.75 x 3.25 confirmed against FairShip (TimeDet.DX / DY = 275 / 325 cm).
+- `lib/veto/spectrometer.py`: `good_track_acceptance(pos, mom, q)`: RK4 in the field map station to station
+  (82.08, 84.08, 91.08, 93.08), counts the stations with |x| < 2, |y| < 3, then requires the timing detector inside its
+  aperture and no magnet iron; good = all 4 stations + TD. Returns (mask, n_stations, x_t, y_t).
+  `straw_preselection(pos, mom)`: straight line inside the straws (+ 0.10 m) at SST1 or SST2 (superset, both stations
+  upstream of the magnet). `timing_acceptance` kept (TD only, no station check), no longer used for "good".
+- Switched to the new definition: `interactions.charged_tracks` (good = p > 1 & good_track_acceptance; acc = in SST1),
+  `muon_types.classify` / `timing_ok`, `muon_types_torch.classify` (type 1 = good track; type 0 = (in SST1 or good) and
+  bounced), `signal_eventcalc`, `reco.signal_from_target` (both daughters good tracks), `g4vessel.tracks_from_g4`
+  (Geant4 TD crossing + 4 stations by field-map transport from the Geant4 SST1 state; SST2-4 planes not recorded),
+  `bin/d2_selfveto.py`, `bin/visualize_full_dataset.py`, `bin/compare_shield_generators.py` (K0-decay "trk" rows: 4/4 st).
+- Production pre-selections switched to `straw_preselection`: `bin/rock_apply.py`, `bin/nu_rock.py`,
+  `bin/shield_dis.py --acc-cut` (margin 0.2). Only future productions change.
+- Labels / docstrings: `run_reco.TYPE_NAMES`, `objective.TYPES` (keys kept for saved results, comment = new meaning),
+  `rock_select`, `combi_single`, `dis_combinatorial`, `sst1_multiplicity`.
+- Check (cavern rock library, per 4e13): good 1.90e4 (old SST1 + TD) -> **1.47e4** (π 7.1e3, p 5.9e3, e 0.76e3,
+  K 0.65e3, μ 0.28e3). Origin: FairShip comparison `FairShip_TRY2026_EM_SST1/comparison_noSBT/README.md`.
+- **Every result with good tracks (stores' muon types, rate maps' type 1, inputs.npz, run_reco, interactions, combinatorial,
+  signal efficiency) uses the old definition until re-run.**
+
 ## 2026-11-23 — single-track interactions: one charged track at SST1; SST1 multiplicity
 - `bin/dis_combinatorial.py`, `bin/combi_single.py`: `--sst1-one` (helper `n_charged_sst1`): an interaction enters the
   interaction × μ combinatorial only if its good track is the ONLY charged track reaching SST1 (any p / acceptance, scattered
@@ -645,3 +720,21 @@ what changed. Open problems are in `ISSUES.txt`. Earlier entries (2026-10-19/20)
   (decay exactly at the given point) with K_L channels.
 - `lib/veto/interactions.py`: target codes 3 `shield_iron`, 4 `shield_iron_v0`.
 - `bin/g4.sh`: puts `external/pylib` (numpy, h5py, scipy for the container's python) on PYTHONPATH if present.
+
+## 2026-11-25 (Guglielmo) — V0 rule p* = 0.24 GeV, p_max 25 GeV
+- `lib/veto/reco.py`: `P_STAR_RULE = 0.24` (kinematic limit 0.2291 + ~5 % for the p_vis / direction resolution), default theta_p.
+  Designs R2, R3, full_chain_extra R1_ubt_only_v0, Z2_opt_ga7c3: theta_p 0.24, p_max 25 (backups *.bak_20261125_v0kin0229).
+- Why: x4 MS7 sample, R2 MS7 term 134 / 15 y with 0.2291 from 2 heavy K_L needing 0.229 < p* <= 0.24 (results_rerun/v0rule_fit/x4);
+  p_max 25 GeV catches a 18 / 15 y event at 24 GeV. P5_v024: R2 total 4.3 ± 1.4, signal 6.13 / 9.04 %; Z1 160 ± 58 (GA re-run planned,
+  results_rerun/prod_4st/GA_RERUN_PLAN.md).
+- 25 Nov: DOCA default 1 cm (config.py, VETO_DOCA_MAX still overrides; backup config.py.bak_20261125_doca2default).
+- 25 Nov: GA re-run support: objective `bkg_sigma` (reward uses N + k sigma_N; ga_designs --bkg-sigma), evolve_designs host "here"
+  (this node, own python, no container), ga_designs --pin accepts int choices (v0_min_hits). Backups *.bak_20261125.
+  Run: results_rerun/prod_4st/ga_rerun_20261125.log (V0 pinned p* 0.24 / p_max 25 / early ToF, strips off, bkg_sigma 1, x4 MS7, doca1).
+- 25 Nov: objective `tile_channel_limit_hz` + `w_rate_tile_soft` (ga_designs --tile-limit-mhz / --tile-soft), optimisation only:
+  tiles (tile, tile2) per-channel limit 3 MHz, soft penalty 100 points per 100 % over, no step, stays feasible. Backups *.bak_20261125b.
+  GA re-run 2: 24 x 10, seeds + ga4c11 (hx 1.84), log results_rerun/prod_4st/ga_rerun2_20261125.log.
+- 25 Nov (correction, Guglielmo "only 2x2"): the 3 MHz limit and the soft penalty apply to tile2 (2 x 2 cm) only; 4 x 4 cm tiles keep 1 MHz, hard.
+  GA re-run 2 stopped after ~2 min; re-run 3 started, log results_rerun/prod_4st/ga_rerun3_20261125.log.
+- 25 Nov: Z1' = ga10c18 (full_chain_extra/designs/Z1n_ga10c18{,_full}.json). Caveat for every GA design: run_reco / evstore_eval / sbt_eval /
+  d2_selfveto must get the *_full design (evaluate_designs.fix_model adds the SBT physics model), else the SBT is under-modelled.

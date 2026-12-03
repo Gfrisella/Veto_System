@@ -1,5 +1,10 @@
 # Veto optimisation — handoff (16 Nov 2026, evening)
 
+> **GOOD TRACK (since 23 Nov 2026, Guglielmo): p > 1 GeV, inside the straw aperture (|x| < 2, |y| < 3 m) at ALL 4
+> straw stations (82.08, 84.08, 91.08, 93.08 m) AND reaching the timing detector (5.5 x 6.5 m at 94.01 m), field map:
+> `spectrometer.good_track_acceptance`. "SST1 + timing" is NOT a good track - never use it again. Numbers quoted
+> before 23 Nov with "SST1 + timing acceptance" are the old definition and need a re-run.**
+
 Read this first in a new session. Details: `docs/STATUS.md` (dated log), `ISSUES.txt` (tracker), `CHANGELOG.md`,
 `docs/v0_statistics.md` (MS7 V0 / K+- statistics, closure), `docs/r3_shield_strips_v0rule.md` (R3 study),
 `docs/plan_evolution_sbt_shieldend.md` (Shah Rukh's plan + answers).
