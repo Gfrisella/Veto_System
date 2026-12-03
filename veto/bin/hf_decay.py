@@ -19,6 +19,8 @@ import os
 import sys
 import time
 
+from veto.config import POT_PER_SPILL
+
 import numpy as np
 
 from veto import paths
@@ -87,8 +89,8 @@ def main():
              parent=o["parent"], z_decay=o["z_decay"], gen=o["gen"], event=o["ev"], z_int=h["z"][o["ev"]],
              p_prod=o["p_create"], hf=o["hf"], ch=o["ch"], pcx=o["pcx"], pcy=o["pcy"], pcz=o["pcz"],
              had_pdg=h["pdg"][o["ev"]], mode=a.mode, diag=json.dumps([diag]))
-    print(f"{a.tag} slice {a.slice}: {n} hadrons -> {len(w)} muons at the plane, {w.sum() / float(h['events']) * 5e13:.4g} "
-          f"per spill; {time.time() - t0:.0f} s", flush=True)
+    print(f"{a.tag} slice {a.slice}: {n} hadrons -> {len(w)} muons at the plane, {w.sum() / float(h['events']) * POT_PER_SPILL:.4g} "
+          f"per spill (4e13); {time.time() - t0:.0f} s", flush=True)
 
 
 if __name__ == "__main__":
