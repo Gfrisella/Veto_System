@@ -24,6 +24,7 @@ from veto import geometry as G
 from veto import muon_types as mt
 from veto import paths, reco
 from veto import vertex_selection as vsel
+from veto.config import DOCA_MAX
 
 STEPS = ("all", "opposite", "doca", "vertex", "vertex_5cm", "true_ip3", "ip25", "ip01")
 
@@ -70,7 +71,7 @@ def cutflow(A, B, K, cfg, same, rng, chunk=5_000_000):
             b2 = np.stack([B["bx"][b], B["by"][b], B["bz"][b]], 1); p2 = np.stack([B["bpx"][b], B["bpy"][b], B["bpz"][b]], 1)
             with np.errstate(all="ignore"):
                 v, doca, ip = vsel.vertex_ip(b1, p1, b2, p2)
-            m = doca < 0.02
+            m = doca < DOCA_MAX
             res["doca"] += w[m].sum(); cnt["doca"] += int(m.sum())
             hx = G.VESSEL_X_IN + (G.VESSEL_X_OUT - G.VESSEL_X_IN) * (v[:, 2] - G.Z_VESSEL_MIN) / 50
             hy = G.VESSEL_Y_IN + (G.VESSEL_Y_OUT - G.VESSEL_Y_IN) * (v[:, 2] - G.Z_VESSEL_MIN) / 50

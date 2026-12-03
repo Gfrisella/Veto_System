@@ -554,9 +554,16 @@ def match(queries, hits, design, cfg):
     return found, int(counts.sum()), hit_of_query
 
 
-V0_RULE_DEFAULT = dict(theta=0.025, r0=0.05, early_ns=3.0, min_hits=1, skip_tech=(),
+# Kinematic limit of the V0 rule (24 Nov 2026): in K_L -> pi e nu the invisible nu carries at most
+# p*_max = (m_K^2 - (m_pi + m_e)^2) / (2 m_K) = 0.229 GeV in the K_L frame (K_mu3 0.188, 3pi with a lost pi0 0.132), so the
+# angle between p_vis and the K_L is <= p*_max / p_vis. The rule cone is this limit, no floor (was max(25 mrad, 0.25 / p)).
+P_STAR_KE3 = 0.2291
+# 25 Nov 2026: the rule constant is the kinematic limit + ~5 % for the measured direction / p_vis resolution: with exactly 0.2291
+# two heavy MS7 K_L (x4 sample, 83 + 32 / 15 y in R2) needing 0.229 < p* <= 0.24 escaped (results_rerun/v0rule_fit/x4).
+P_STAR_RULE = 0.24
+V0_RULE_DEFAULT = dict(theta=0.0, r0=0.05, early_ns=3.0, min_hits=1, skip_tech=(),
                        p_max=None,   # (comment below)
-                       theta_p=None,      # 17 Nov 2026 options (R3 escapes study, off by default): cone theta = max(theta,
+                       theta_p=P_STAR_RULE,      # 17 Nov 2026 options (R3 escapes study, off by default): cone theta = max(theta,
                                           # theta_p / p_vis) [GeV]: the missing neutrino / pi0 angle grows as 1 / p
                        yoke=None,         # list of x [m] of yoke hypotheses at z = YOKE_Z, y = 0: also search around the line
                                           # from the vertex to each, if its direction is within the cone of p_vis

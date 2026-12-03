@@ -23,8 +23,8 @@
  },
  "detector": {
   "v0_rule": {
-   "p_max": 20.0,
-   "theta_p": 0.25,
+   "p_max": 25.0,
+   "theta": 0.0, "theta_p": 0.24,
    "early_tof": true
   }
  },

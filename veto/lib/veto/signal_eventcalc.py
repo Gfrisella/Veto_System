@@ -136,7 +136,7 @@ BENCHMARK_SET = {"HNL-mu_m1_ct100": 1.0, "Dark-photons_m0.9_ct100": 1.0, "Scalar
 
 def selected_signal(name, cfg, rng, n_max=None):
     """EventCalc decays of one benchmark through the same selection as every sample: charged tracks from the decay
-    vertex (straight to SST1, timing detector through the field), pairs of good tracks (opposite charge, DOCA < 2 cm,
+    vertex (straight to SST1, timing detector through the field), pairs of good tracks (opposite charge, DOCA < config.DOCA_MAX = 1 cm by default since 25 Nov 2026,
     vertex in the vessel, true IP < IP_PRECUT), measured IP < cfg.ip_max (10 cm full / 2.5 m partial) and at most
     cfg.max_tracks tracks in SST1. Returns (tracks in reco's signal format: bx.. bpz, vx vy vz; z_vertex per row; event
     per row; event weight per selected event; acceptance dict). n_max: at most this many decays (weighted draw)."""
