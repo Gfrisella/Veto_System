@@ -28,6 +28,7 @@ import time
 import numpy as np
 
 from veto import design as dmod
+from veto import paths
 from veto import geometry as geo
 from veto import muon_types as mt
 
@@ -131,7 +132,7 @@ def expected(P_e, u, alpha, E0, lib, dedx):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("dir"); ap.add_argument("--library", required=True); ap.add_argument("--design", default="R2_sbt_ubt")
+    ap.add_argument("dir"); ap.add_argument("--library", default=str(paths.rock_library())); ap.add_argument("--design", default="R2_sbt_ubt")
     ap.add_argument("--seeds", type=int, default=300); ap.add_argument("--draws", type=int, default=20000)
     ap.add_argument("--dedx", type=float, default=DEDX); ap.add_argument("--seed", type=int, default=5)
     ap.add_argument("--out", required=True)

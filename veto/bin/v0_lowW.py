@@ -29,7 +29,7 @@ import numpy as np
 from veto import paths
 
 REF = paths.PROJECT_DIR / "data/reference/lowW_strangeness_photoproduction.json"
-LIB = paths.PROJECT_DIR / "data/interactions/dis/mu_library_iron_v0stable.npz"
+LIB = paths.mu_library_v0stable()
 M_N, M_MU = 0.938918, 0.105658
 
 
