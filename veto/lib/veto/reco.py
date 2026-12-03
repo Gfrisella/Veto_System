@@ -109,6 +109,8 @@ def own_hits(tr, event, design, rng, tracks_mask=None):
         ok &= sel & (rng.random(len(ok)) < plane.efficiency)
         uc, yc = plane.cell_centre(u[ok], y[ok])
         t = -length[ok] / C + rng.normal(0, plane.sigma_t * 1e9, ok.sum())
+        if "t_b" in tr:                         # 26 Nov 2026 common event clock: the track's true arrival at its state B
+            t = t + np.asarray(tr["t_b"])[ok]      # relative to the candidate pair (0 for the pair; companions differ)
         if plane.time_window:                   # drift-limited (straws): anywhere in the window
             t += rng.uniform(-0.5, 0.5, ok.sum()) * plane.time_window * 1e9
         out["event"].append(event[ok]); out["track"].append(np.where(ok)[0])
@@ -436,7 +438,7 @@ def accidental_hits(design, maps, n_events, window_ns, cfg, rng):
 # ---------------------------------------------------------------- spectrometer
 
 def measure(tr, cfg, rng):
-    """Spectrometer tracks at z = 82 m: smeared position, slopes and time (true time 0)."""
+    """Spectrometer tracks at z = 82 m: smeared position, slopes and time (true time 0, or tr["t_b"]: common event clock)."""
     n = len(tr["bx"])
     p = np.sqrt(tr["bpx"] ** 2 + tr["bpy"] ** 2 + tr["bpz"] ** 2)
     if getattr(cfg, "acts_resolution", False):
@@ -446,12 +448,12 @@ def measure(tr, cfg, rng):
                     z=tr["bz"], tx=tr["bpx"] / tr["bpz"] + rng.normal(0, 1, n) * s["tx_rad"],
                     ty=tr["bpy"] / tr["bpz"] + rng.normal(0, 1, n) * s["ty_rad"],
                     p=p * np.maximum(1 + rng.normal(0, 1, n) * s["dp_over_p"], 0.05),
-                    t=rng.normal(0, cfg.sigma_t_track, n))
+                    t=rng.normal(0, cfg.sigma_t_track, n) + np.asarray(tr.get("t_b", 0.0)))
     sig_slope = np.hypot(cfg.sigma_slope, cfg.ms_slope / np.maximum(p, 0.1))
     return dict(x=tr["bx"] + rng.normal(0, cfg.sigma_pos, n), y=tr["by"] + rng.normal(0, cfg.sigma_pos, n),
                 z=tr["bz"], tx=tr["bpx"] / tr["bpz"] + rng.normal(0, 1, n) * sig_slope,
                 ty=tr["bpy"] / tr["bpz"] + rng.normal(0, 1, n) * sig_slope, p=p,
-                t=rng.normal(0, cfg.sigma_t_track, n))
+                t=rng.normal(0, cfg.sigma_t_track, n) + np.asarray(tr.get("t_b", 0.0)))
 
 
 # ---------------------------------------------------------------- algorithm A

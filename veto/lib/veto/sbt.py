@@ -293,6 +293,8 @@ def own_hits(tr, event, cfg, rng):
     length = np.linalg.norm(q[s] - p[s], axis=1) * (1 - c["t_mid"][ok]) + after[s]
     t = -length / C + rng.normal(0, cfg["sigma_t"] * 1e9, ok.sum())
     tr_row = row[s]
+    if "t_b" in tr:                             # 26 Nov 2026 common event clock (reco.own_hits)
+        t = t + np.asarray(tr["t_b"])[tr_row]
     return dict(event=event[tr_row], track=tr_row, cell=cell_id(c["face"][ok], c["ring"][ok], c["cellseg"][ok]), t=t)
 
 
