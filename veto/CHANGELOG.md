@@ -23,6 +23,9 @@ what changed. Open problems are in `ISSUES.txt`. Earlier entries (2026-10-19/20)
   in `prepare` for every cache (MS7, vessel, SBT). On only with `VETO_COMMON_CLOCK=1` (default off: the 2 % re-run caches stay
   comparable with the deck). `lib/veto/evstore.py`: `to_fastveto` passes `t0`. Check against build_tb on the deck MS7 x4 cache:
   `results_rerun/prod_2pct/tb_check`.
+- Fix (same day): `common_clock` also returns `event_t_ref` (true mean pair arrival at SST1); `bin/sbt_prepare.py` times the
+  own SBT deposits from it instead of the light-speed estimate `t_arr`, so deposits and tracks share one reference (the first
+  version lost SBT tags for pairs with a slow track: R2 SBT material 0.19 -> 98 / 15 y).
 
 ## 2026-12-03 — 2 % / 400 GeV interaction libraries are the default (uncommitted, all checkouts)
 - Built: `dis/mu_library_2pct.npz` (339 E, 0.5-400 GeV, 10 materials), `dis/mu_library_iron_v0stable_2pct.npz`,
