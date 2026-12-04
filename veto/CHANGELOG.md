@@ -4,6 +4,14 @@ Changes to the veto optimisation code, newest first. Each entry gives the branch
 what changed. Open problems are in `ISSUES.txt`. Earlier entries (2026-10-19/20) are in this file on branch
 `veto-all-sst1`.
 
+## 2026-12-04 — per-channel cost model, switchable (veto-nov4-source)
+- `lib/veto/technology.py`: module cost = channels x CHF per channel (straw 30, SiPM 30) + cast plastic 0.5 kCHF/m^2 per cm
+  (tiles 1 cm) + mechanics (10 % of the P-369 area cost, as before); veto fibre read in 1 mm groups (cost only). Pixel unchanged
+  (area cost). Sources in the code comment. On only with `VETO_COST_MODEL=2026-12-04` (default: the 2026-11-05 model).
+- `lib/veto/budget.py`: with the new model the drachma (20.19 kCHF) and the budget (6732.7 kCHF = 333.5 drachmas) are frozen
+  at the old values. Modules in drachmas old -> new: tile 1.00 -> 0.26, tile2 4.22 -> 0.97, straw_v 1.78 -> 1.96, straw 2.85 -> 3.15,
+  fibre 66.3 -> 6.6, pixel 48.1. R1 99.7 -> 28.6, R2 333.5 -> 262.4 drachmas (the LS SBT keeps its 2023 price).
+
 ## 2026-12-04 — fixes for the 2 % libraries; common event clock in every cache (veto-nov4-source, base b071202)
 - `lib/fastveto/dis.py`: `PER_INTERACTION_EXTRAS` knows `lib_v0` / `w_factor` (returned by `MuonLibrary.sample` since 16 Nov);
   `fastveto.dis.run` failed with an IndexError in the final reorder (vessel mu run_interactions, prod_2pct G3).

@@ -17,9 +17,17 @@ from functools import lru_cache
 REFERENCE_DESIGN = "R2_sbt_ubt"
 
 
+# Frozen with the per-channel cost model (technology.new_cost_model, 4 Dec 2026): R2's cost and the tile-module price of
+# the 2026-11-05 model, so the budget stays 333.5 drachmas and R2 is re-priced inside it.
+BUDGET_KCHF_FROZEN = 6732.736
+DRACHMA_KCHF_FROZEN = 20.19
+
+
 @lru_cache(maxsize=1)
 def kchf():
-    from . import design
+    from . import design, technology
+    if technology.new_cost_model():
+        return BUDGET_KCHF_FROZEN
     return float(design.load(REFERENCE_DESIGN).cost)
 
 
@@ -35,6 +43,8 @@ DRACHMA_UNIT = "one module of 4 x 4 cm scintillating tiles (0.5 x 0.5 m)"
 def drachma_kchf():
     """kCHF of one drachma (internal; the cost model's price of a tile module)."""
     from . import technology
+    if technology.new_cost_model():
+        return DRACHMA_KCHF_FROZEN
     return float(technology.module_cost("tile"))
 
 

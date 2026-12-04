@@ -48,6 +48,8 @@ with a stereo view, else one strip segment. Ghost combinations of several hits i
 are ignored.
 """
 
+import os
+
 import numpy as np
 
 TECHNOLOGIES = {
@@ -166,6 +168,26 @@ REF_BUDGET_KCHF = 8000.0   # 2023 reference budget: base of the 2023 cost fracti
 # The optimisation budget is veto.budget.kchf(): the cost of the full SBT + UBT configuration (R2), 16 Nov 2026.
 
 
+# ---------------------------------------------------------------- per-channel cost model (Guglielmo, 4 Dec 2026)
+# Every module = readout channels x CHF per channel + plastic (scintillators) + mechanics (MECH_FRACTION of the P-369 area cost,
+# as before). Anchors: SiPM systems ~$30 / channel incl. R&D and engineering, < $10 electronics (Mu2e-type estimate,
+# nuSTORM proposal arXiv:1308.6822); straw chain ~27 CHF / channel (P-369); SciFi cost ~ number of channels (FCC SciFi
+# talk), so the veto fibre is read in 1 mm groups (veto: no 100 um needed); cast plastic $40-60 / kg (FNAL-NICADD 2004)
+# -> 0.5 kCHF / m^2 per cm. Pixel: area cost only (ITk-based, unreliable), kept as an option. The drachma is frozen at the
+# old tile-module price and the budget at R2's old cost (333.5 drachmas), so costs stay comparable (budget.py).
+# On with VETO_COST_MODEL=2026-12-04 (default off until the 2 % re-run comparison is done).
+COST_MODEL = os.environ.get("VETO_COST_MODEL", "2026-11-05")
+CHANNEL_CHF = {"straw": 30.0, "sipm": 30.0}
+READOUT_CLASS = {"straw": "straw", "straw_v": "straw", "tile": "sipm", "tile2": "sipm", "fiber": "sipm"}
+PLASTIC_KCHF_M2_CM = 0.5
+PLASTIC_CM = {"tile": 1.0, "tile2": 1.0}
+FIBER_CHANNEL_PITCH = 1e-3            # readout grouping of the veto fibre mats (cost only; reco keeps the fibre pitch)
+
+
+def new_cost_model():
+    return COST_MODEL == "2026-12-04"
+
+
 def module(tech_key):
     return MODULES[ALIASES.get(tech_key, tech_key)]
 
@@ -185,6 +207,10 @@ def module_cost(tech_key):
     area = m["size"][0] * m["size"][1]
     if key == "pixel":
         electronics = au * ay * area_cost_m2(t)
+    elif new_cost_model():
+        tc = dict(t, pitch=FIBER_CHANNEL_PITCH) if key == "fiber" else t
+        electronics = (n_channels(tc, au, ay) * CHANNEL_CHF[READOUT_CLASS[key]] / 1000.0
+                       + area * PLASTIC_CM.get(key, 0.0) * PLASTIC_KCHF_M2_CM)
     else:
         electronics = n_channels(t, au, ay) * t["cost_channel"] * STRAW_CHANNEL_KCHF
     return electronics + MECH_FRACTION * area * area_cost_m2(t)
