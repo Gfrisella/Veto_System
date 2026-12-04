@@ -8,8 +8,8 @@ what changed. Open problems are in `ISSUES.txt`. Earlier entries (2026-10-19/20)
 - `lib/veto/technology.py`: module cost = channels x CHF per channel (straw 30, SiPM 30) + cast plastic 0.5 kCHF/m^2 per cm
   (tiles 1 cm) + mechanics (10 % of the P-369 area cost, as before); veto fibre read in 1 mm groups (cost only). Pixel unchanged
   (area cost). Sources in the code comment. On only with `VETO_COST_MODEL=2026-12-04` (default: the 2026-11-05 model).
-- `lib/veto/budget.py`: with the new model the drachma (20.19 kCHF) and the budget (6732.7 kCHF = 333.5 drachmas) are frozen
-  at the old values. Modules in drachmas old -> new: tile 1.00 -> 0.26, tile2 4.22 -> 0.97, straw_v 1.78 -> 1.96, straw 2.85 -> 3.15,
+- `lib/veto/budget.py`: with the new model the drachma is frozen at 20.19 kCHF (old tile module); the budget stays the cost of
+  R2, re-priced: 262.4 drachmas (Guglielmo: "set the budget to R2"). Modules in drachmas old -> new: tile 1.00 -> 0.26, tile2 4.22 -> 0.97, straw_v 1.78 -> 1.96, straw 2.85 -> 3.15,
   fibre 66.3 -> 6.6, pixel 48.1. R1 99.7 -> 28.6, R2 333.5 -> 262.4 drachmas (the LS SBT keeps its 2023 price).
 
 ## 2026-12-04 — fixes for the 2 % libraries; common event clock in every cache (veto-nov4-source, base b071202)
