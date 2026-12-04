@@ -23,6 +23,8 @@ Results per target (helium, air, wall (was 'pvc'), each plane): interactions, se
 with errors from a bootstrap over input muons (evt_n: rows of one input muon are not independent).
 """
 
+import os
+
 import numpy as np
 
 from . import geometry as geo
@@ -149,6 +151,32 @@ def event_tracks(inter, tr, sel, pair, vertex, muons=None):
     z_a = np.where(in_pair, zv, -np.inf)                  # level a: only the two vertex tracks search
     z_b = np.where(tr["acc"][rows], zv, -np.inf)          # level b: every track in the SST1 acceptance
     return trk, ev, z_a, z_b, rows
+
+
+MASS = {11: 0.000511, 13: 0.10566, 211: 0.13957, 321: 0.49368, 2212: 0.93827, 3112: 1.19745, 3222: 1.18937, 3312: 1.32171,
+        3334: 1.67245}
+C_M_NS = 0.299792458
+
+
+def common_clock(part, tr, rows, ev, pair, n_ev):
+    """Common event clock t_b [ns] per track (ISSUES 11; same definition as results_rerun/common_clock/build_tb.py v2,
+    26 Nov 2026, there for the MS7 cache only). reco.own_hits / sbt.own_hits time a track's hits as -L(plane -> B)/c + t_b
+    and reco.measure adds t_b to the track time, so the clock of every track is anchored at its start x0 (true time t0):
+        t_b = t0 + |B - x0| / c - t_ref,   t_ref = mean true arrival at B of the two pair tracks (t0 + |B - x0| / (beta c)).
+    For the scattered beam muon x0 is the interaction vertex, so its upstream hits (parent path) are at t0 - d/c.
+    On only with VETO_COMMON_CLOCK=1 (the caches of the 2 % re-run, 4 Dec 2026, are made without it)."""
+    r = tr["row"][rows]
+    x0, b = tr["v"][rows], tr["b"][rows]
+    t0 = np.asarray(part["t0"], float)[r]
+    p = np.linalg.norm(tr["p"][rows], axis=1)
+    m = np.array([MASS.get(abs(int(c)), 0.13957) for c in part["pdg"][r]])
+    L = np.linalg.norm(b - x0, axis=1)
+    t_arr = t0 + L * np.hypot(p, m) / (p * C_M_NS)
+    in_pair = np.isin(rows, pair.ravel())
+    s = np.bincount(ev[in_pair], t_arr[in_pair], minlength=n_ev)
+    n = np.bincount(ev[in_pair], minlength=n_ev)
+    ref = np.divide(s, n, out=np.full(n_ev, np.nan), where=n > 0)
+    return np.nan_to_num(t0 + L / C_M_NS - ref[ev])
 
 
 def parent_crossed(inter, sel, muons, design):
@@ -308,8 +336,10 @@ def prepare(inter, part, cfg, muons=None, codes=DESIGN_FREE_CODES, g4=None):
     out["event_inter"] = idx[sel]                         # row of each selected event in the input inter (D19: own deposits)
     out["codes"] = np.array(codes)
     if len(sel):
-        trk, ev, z_a, z_b, _ = event_tracks(inter, tr, sel, pair, vertex, muons)
+        trk, ev, z_a, z_b, rows_tr = event_tracks(inter, tr, sel, pair, vertex, muons)
         out.update({f"trk_{k}": v for k, v in trk.items()}, track_event=ev, track_z_a=z_a, track_z_b=z_b)
+        if os.environ.get("VETO_COMMON_CLOCK") == "1" and "t0" in part:     # ISSUES 11 (4 Dec 2026): t_b in every cache
+            out["trk_t_b"] = common_clock(part, tr, rows_tr, ev, pair, len(sel))
         # for the shield-end strip stations (16 Nov 2026): vertex, visible momentum and the exit-plane hits of the products
         from . import shield_strips
         pos = np.full(n_inter, -1); pos[sel] = np.arange(len(sel))

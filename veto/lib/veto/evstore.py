@@ -203,6 +203,8 @@ def to_fastveto(ev, tr):
     keep = (tr["end"] == END_SST1) | ((tr["end"] != END_DECAY) & (tr["end"] != END_FORCED))
     part = dict(int=row[keep], pdg=np.asarray(tr["pdg"])[keep], p=np.concatenate([p, E[:, None]], 1)[keep],
                 v=np.stack([tr["x0"], tr["y0"], tr["z0"]], 1).astype(float)[keep], beam=np.asarray(tr["beam"], bool)[keep])
+    if "t0" in tr:                                   # start time (interactions.common_clock, VETO_COMMON_CLOCK=1)
+        part["t0"] = np.asarray(tr["t0"], float)[keep]
     return inter, part
 
 

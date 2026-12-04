@@ -4,6 +4,18 @@ Changes to the veto optimisation code, newest first. Each entry gives the branch
 what changed. Open problems are in `ISSUES.txt`. Earlier entries (2026-10-19/20) are in this file on branch
 `veto-all-sst1`.
 
+## 2026-12-04 — fixes for the 2 % libraries; common event clock in every cache (veto-nov4-source, base b071202)
+- `lib/fastveto/dis.py`: `PER_INTERACTION_EXTRAS` knows `lib_v0` / `w_factor` (returned by `MuonLibrary.sample` since 16 Nov);
+  `fastveto.dis.run` failed with an IndexError in the final reorder (vessel mu run_interactions, prod_2pct G3).
+- `lib/fastveto/nudis.py`: `NuLibrary._nearest_group`: a missing (nucleus, energy) group takes the nearest energy of the same
+  nucleus instead of only +-2 grid points (on the 2 % grid +-4 % in E; the enriched SBT nu library on aluminium had empty low-energy
+  groups -> StopIteration, prod_2pct G5). There `EnrichedNuLibrary.w_factor` = 0, so weights are unchanged; same tie order as before.
+- `lib/veto/interactions.py`: `common_clock` (ISSUES 11): per-track `trk_t_b` from the store start time t0, same definition as
+  `results_rerun/common_clock/build_tb.py` v2 (anchored at the start point, reference = mean true pair arrival at SST1), computed
+  in `prepare` for every cache (MS7, vessel, SBT). On only with `VETO_COMMON_CLOCK=1` (default off: the 2 % re-run caches stay
+  comparable with the deck). `lib/veto/evstore.py`: `to_fastveto` passes `t0`. Check against build_tb on the deck MS7 x4 cache:
+  `results_rerun/prod_2pct/tb_check`.
+
 ## 2026-12-03 — 2 % / 400 GeV interaction libraries are the default (uncommitted, all checkouts)
 - Built: `dis/mu_library_2pct.npz` (339 E, 0.5-400 GeV, 10 materials), `dis/mu_library_iron_v0stable_2pct.npz`,
   `genie/nu_library_2pct.npz` (304 E, 1-400 GeV, 15 nuclei, 6 flavours), `rock_2pct/rock_library.npz` (268 E, 2-400 GeV).

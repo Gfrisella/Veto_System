@@ -224,7 +224,7 @@ def interaction_probability(cr, lib):
 KEYS = ("x_30", "y_30", "z_30", "px_30", "py_30", "pz_30", "x_82", "y_82", "z_82", "px_82", "py_82", "pz_82",
         "kx", "ky", "kz", "weight", "pdg", "evt_n", "type")
 INTER_KEYS = ("muon", "code", "x", "y", "z", "E", "weight", "pdg_mu", "ux", "uy", "uz", "p_int", "evt_n", "type")
-PER_INTERACTION_EXTRAS = ("nucleus", "proc", "charm")
+PER_INTERACTION_EXTRAS = ("nucleus", "proc", "charm", "lib_v0", "w_factor")   # lib_v0 / w_factor: MuonLibrary.sample since 16 Nov 2026
 _CTX = {}                     # shared with forked workers: columns, design, library, chunks, include
 
 

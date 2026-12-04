@@ -74,6 +74,18 @@ class NuLibrary:
         nucleons = np.sum(n_i * np.array([mass_number(c) for c in self.nuclei]))
         return w.sum(1) / nucleons / UB_CM2
 
+    def _nearest_group(self, k):
+        """Group (nucleus * 1000 + energy index) k, or the nearest energy of the same nucleus that has events. On the
+        2 % grid (since 3 Dec 2026) an enriched (V0-only) group can be empty over more than +-2 points at low energy;
+        there EnrichedNuLibrary's w_factor = 0, so the substitute event carries no weight."""
+        if k in self.groups:
+            return k
+        t, ie = divmod(k, 1000)
+        have = [g % 1000 for g in self.groups if g // 1000 == t]
+        if not have:
+            raise KeyError(f"nucleus {self.nuclei[t]}: no events in the library for flavour {self.flavour}")
+        return t * 1000 + min(have, key=lambda x: (abs(x - ie), -x))
+
     def sample(self, material, E, u, vertex, pdg_nu, rng):
         n = len(E)
         _, w = self._weights(material, E)
@@ -86,7 +98,7 @@ class NuLibrary:
         ev = np.empty(n, np.int64)
         for k in np.unique(keys):
             m = keys == k
-            kk = next(x for x in (int(k), int(k) + 1, int(k) - 1, int(k) + 2, int(k) - 2) if x in self.groups)
+            kk = self._nearest_group(int(k))
             f, c = self.groups[kk]
             ev[m] = self.order[f + rng.integers(0, c, m.sum())]
         t = self.t
