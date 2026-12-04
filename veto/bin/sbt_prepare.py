@@ -79,6 +79,8 @@ def prepare_store(path, cfg, muons, rng):
         t_v[bad] = inter["t"][sel][bad] + np.linalg.norm(vtx[bad] - x_int[bad], axis=1) / sbtm.C
         k = np.sqrt(1 + (pv[:, 0] / pv[:, 2]) ** 2 + (pv[:, 1] / pv[:, 2]) ** 2)
         t_arr = t_v + (geo.Z_SST1 - vtx[:, 2]) * k / sbtm.C
+        if "event_t_ref" in pr:          # common clock (VETO_COMMON_CLOCK=1): deposits on the same reference as the tracks' t_b
+            t_arr = np.where(np.isfinite(pr["event_t_ref"]), pr["event_t_ref"], t_arr)
         d = sm.own_deposits_of_events(sel, inter, part, t_arr, rng, muons)
         ok = d["edep"] > min(sbtm.THRESHOLDS) * 0.5          # keep what can fire at any threshold in use
         pr.update(sbt_dep_event=d["pid"][ok], sbt_dep_cell=d["cell"][ok], sbt_dep_edep=d["edep"][ok], sbt_dep_t=d["t"][ok])

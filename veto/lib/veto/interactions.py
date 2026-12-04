@@ -164,6 +164,7 @@ def common_clock(part, tr, rows, ev, pair, n_ev):
     and reco.measure adds t_b to the track time, so the clock of every track is anchored at its start x0 (true time t0):
         t_b = t0 + |B - x0| / c - t_ref,   t_ref = mean true arrival at B of the two pair tracks (t0 + |B - x0| / (beta c)).
     For the scattered beam muon x0 is the interaction vertex, so its upstream hits (parent path) are at t0 - d/c.
+    Returns (t_b per track, t_ref per event); bin/sbt_prepare.py times the own SBT deposits from the same t_ref.
     On only with VETO_COMMON_CLOCK=1 (the caches of the 2 % re-run, 4 Dec 2026, are made without it)."""
     r = tr["row"][rows]
     x0, b = tr["v"][rows], tr["b"][rows]
@@ -176,7 +177,7 @@ def common_clock(part, tr, rows, ev, pair, n_ev):
     s = np.bincount(ev[in_pair], t_arr[in_pair], minlength=n_ev)
     n = np.bincount(ev[in_pair], minlength=n_ev)
     ref = np.divide(s, n, out=np.full(n_ev, np.nan), where=n > 0)
-    return np.nan_to_num(t0 + L / C_M_NS - ref[ev])
+    return np.nan_to_num(t0 + L / C_M_NS - ref[ev]), ref
 
 
 def parent_crossed(inter, sel, muons, design):
@@ -339,7 +340,7 @@ def prepare(inter, part, cfg, muons=None, codes=DESIGN_FREE_CODES, g4=None):
         trk, ev, z_a, z_b, rows_tr = event_tracks(inter, tr, sel, pair, vertex, muons)
         out.update({f"trk_{k}": v for k, v in trk.items()}, track_event=ev, track_z_a=z_a, track_z_b=z_b)
         if os.environ.get("VETO_COMMON_CLOCK") == "1" and "t0" in part:     # ISSUES 11 (4 Dec 2026): t_b in every cache
-            out["trk_t_b"] = common_clock(part, tr, rows_tr, ev, pair, len(sel))
+            out["trk_t_b"], out["event_t_ref"] = common_clock(part, tr, rows_tr, ev, pair, len(sel))
         # for the shield-end strip stations (16 Nov 2026): vertex, visible momentum and the exit-plane hits of the products
         from . import shield_strips
         pos = np.full(n_inter, -1); pos[sel] = np.arange(len(sel))
