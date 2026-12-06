@@ -4,6 +4,15 @@ Changes to the veto optimisation code, newest first. Each entry gives the branch
 what changed. Open problems are in `ISSUES.txt`. Earlier entries (2026-10-19/20) are in this file on branch
 `veto-all-sst1`.
 
+## 2026-12-06 — root start times in vessel / SBT stores (common clock)
+
+- `evstore.read` / `root_flight_t0`: stores with reference "interaction vertex" (bin/evstore_build.py apply: vessel and
+  SBT-material stores, their _kl10 re-decays) gave every root the interaction time, also roots starting displaced
+  (V0 / pi0 decayed inside the DIS library). Displaced roots now get t0 += |x0 - vertex| / c, carried to their
+  descendants. Only the common clock (VETO_COMMON_CLOCK=1) and the SBT own-deposit times use t0. Found from the clock
+  run: R2 SBT material 0.19 -> 98 / 15 y (pair 15-45 ns early, companions out of the SBT window; 18 events, w 126).
+  MS7 stores (exit-plane reference) unaffected.
+
 ## 2026-12-04 — per-channel cost model, switchable (veto-nov4-source)
 - `lib/veto/technology.py`: module cost = channels x CHF per channel (straw 30, SiPM 30) + cast plastic 0.5 kCHF/m^2 per cm
   (tiles 1 cm) + mechanics (10 % of the P-369 area cost, as before); veto fibre read in 1 mm groups (cost only). Pixel unchanged
