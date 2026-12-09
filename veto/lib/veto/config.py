@@ -1,6 +1,7 @@
 """Default selection cuts (same values as get_config() in the original scripts)."""
 
 import argparse
+import os
 
 from . import geometry as geo
 
@@ -10,6 +11,12 @@ from . import geometry as geo
 POT_PER_SPILL = 4e13
 POT_15_YEARS = 6e20
 SPILLS_15Y = POT_15_YEARS / POT_PER_SPILL
+
+# Pair cut DOCA [m] (24 Nov 2026): 2 cm by default until 25 Nov 2026, now 1 cm; VETO_DOCA_MAX overrides it for a whole production (the 1 cm
+# variant: VETO_DOCA_MAX=0.01, outputs tagged _doca1). Read by benchmark_designs._pair_cut (pair inputs, cross-run
+# pairs, interaction caches, signal, rock x mu, combi_single), combi_cutflow and DEFAULT_CONFIG below.
+# 25 Nov 2026 (Guglielmo): default 1 cm (was 2 cm); VETO_DOCA_MAX still overrides (0.02 = the old 2 cm production, _4st).
+DOCA_MAX = float(os.environ.get("VETO_DOCA_MAX", "0.01"))
 
 DEFAULT_CONFIG = {
     # single-muon cuts
@@ -21,7 +28,7 @@ DEFAULT_CONFIG = {
     # pair cuts
     "time_window": 200e-12,           # s, half window for time-window pairing
     "opposite_charge": True,
-    "doca_max": 0.02,                 # m
+    "doca_max": DOCA_MAX,             # m (VETO_DOCA_MAX, default 0.01 since 25 Nov 2026)
 
     # IP
     "z_ip": geo.Z_TARGET,

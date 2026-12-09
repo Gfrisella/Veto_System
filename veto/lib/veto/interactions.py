@@ -1,7 +1,7 @@
 """Backgrounds from particle interactions after the muon shield (lib/fastveto) through our selection and veto.
 
 fastveto (fastveto.dis for muons, fastveto.nudis for neutrinos) forces interactions in the vessel helium, the
-air (z = 30.6 - 82 m), the vessel walls (350 um Mylar; target key 'pvc' kept) and every plane of a design, with a weight (interactions per spill) and the
+air (z = 30.6 - 82 m), the vessel walls (350 um Mylar; target key 'wall', was 'pvc' until ISSUES D8) and every plane of a design, with a weight (interactions per spill) and the
 final-state particles (pdg, momentum, production point, beam = the scattered muon / outgoing lepton). Here:
 
   tracks     charged particles are straight lines from their production point (no field before the
@@ -9,7 +9,7 @@ final-state particles (pdg, momentum, production point, beam = the scattered muo
              z = 30.6 m state (its row of the muon dataset), kinks at the interaction vertex and goes on to
              z = 82 m, so the parent's real hits upstream of the vertex are digitised
   selection  as the combinatorial pairs (bin/benchmark_designs.candidates): two opposite-charge tracks of the
-             same interaction with p > 1 GeV in the SST1 and timing acceptance, DOCA < 2 cm, vertex in the
+             same interaction that are good tracks (p > 1 GeV, all 4 straw stations + timing detector), DOCA < 2 cm, vertex in the
              vessel, IP < 2.5 m. No time-coincidence factor: the particles of one interaction are in time.
              Then, as for every sample (RecoConfig): measured IP < ip_max (0.1 m) and at most max_tracks (2)
              tracks in the SST1 acceptance in the event (a two-body decay has two; interactions usually more).
@@ -19,9 +19,11 @@ final-state particles (pdg, momentum, production point, beam = the scattered muo
                   muon, if it is not a vertex track, is followed back past the vertex to its parent's hits
                c  truth bound: the parent muon crossed a plane upstream of the interaction (no efficiency,
                   no reconstruction): the best any algorithm can do. Neutrinos have no parent.
-Results per target (helium, air, wall ('pvc'), each plane): interactions, selected, surviving a / b / c, per 15 years,
+Results per target (helium, air, wall (was 'pvc'), each plane): interactions, selected, surviving a / b / c, per 15 years,
 with errors from a bootstrap over input muons (evt_n: rows of one input muon are not independent).
 """
+
+import os
 
 import numpy as np
 
@@ -32,7 +34,7 @@ from . import reco
 from .config import SPILLS_15Y  # noqa: E402  (4e13 p.o.t. per spill)
 CHARGE = {11: -1, 13: -1, 15: -1, 211: 1, 321: 1, 2212: 1, 3222: 1, 3112: -1, 3312: -1, 3334: -1, 411: 1, 431: 1,
           4122: 1, 521: 1}
-CODE_NAMES = {0: "helium", 1: "air", 2: "pvc", 3: "shield_iron", 4: "shield_iron_v0", 5: "rock_wall", 6: "rock_floor", 7: "neutral_he"}   # bin/shield_dis.py: last 50 cm of
+CODE_NAMES = {0: "helium", 1: "air", 2: "wall", 3: "shield_iron", 4: "shield_iron_v0", 5: "rock_wall", 6: "rock_floor", 7: "neutral_he", 8: "air_upstream"}   # bin/shield_dis.py: last 50 cm of
 # MS7; 4 = copies of those interactions with a K_L / K_S / Lambda forced to decay in the vessel (weight x P(decay))
 
 
@@ -51,8 +53,10 @@ def target_name(code, design):
 
 
 def charged_tracks(part, g4=None):
-    """Charged final-state particles moving downstream, as straight lines to SST1 (state B, z = geometry.Z_SST1), with
-    the SST1 / timing acceptance of the vertex tracks (timing detector through the spectrometer field map). Returns a dict of arrays (one row per particle)."""
+    """Charged final-state particles moving downstream, as straight lines to SST1 (state B, z = geometry.Z_SST1).
+    acc = inside the SST1 aperture; good = GOOD TRACK: p > 1 GeV, inside the straw aperture at all 4 stations
+    and reaching the timing detector (spectrometer.good_track_acceptance, field map; SST1 itself is not required).
+    Returns a dict of arrays (one row per particle)."""
     q = charge(part["pdg"])
     p, v = part["p"][:, :3], part["v"]
     keep = np.nonzero((q != 0) & (p[:, 2] > 0) & (v[:, 2] < geo.Z_SST1))[0]
@@ -60,11 +64,11 @@ def charged_tracks(part, g4=None):
     b = v + p / p[:, 2:3] * (geo.Z_SST1 - v[:, 2:3])
     pt = np.linalg.norm(p, axis=1)
     acc = (np.abs(b[:, 0]) < geo.SST1_HALF_X) & (np.abs(b[:, 1]) < geo.SST1_HALF_Y)
-    good = acc & (pt > 1)
-    if good.any():                      # timing detector through the spectrometer field (ISSUES A6)
+    good = pt > 1
+    if good.any():                      # all 4 straw stations + timing detector, through the field (A6)
         from . import spectrometer
         g = np.nonzero(good)[0]
-        good[g] = spectrometer.timing_acceptance(b[g], p[g], q[keep][g])[0]
+        good[g] = spectrometer.good_track_acceptance(b[g], p[g], q[keep][g])[0]
     out = dict(row=keep, inter=part["int"][keep], q=q[keep], beam=part["beam"][keep], v=v, p=p, b=b, acc=acc, good=good)
     if g4 is None:
         return out
@@ -149,6 +153,33 @@ def event_tracks(inter, tr, sel, pair, vertex, muons=None):
     return trk, ev, z_a, z_b, rows
 
 
+MASS = {11: 0.000511, 13: 0.10566, 211: 0.13957, 321: 0.49368, 2212: 0.93827, 3112: 1.19745, 3222: 1.18937, 3312: 1.32171,
+        3334: 1.67245}
+C_M_NS = 0.299792458
+
+
+def common_clock(part, tr, rows, ev, pair, n_ev):
+    """Common event clock t_b [ns] per track (ISSUES 11; same definition as results_rerun/common_clock/build_tb.py v2,
+    26 Nov 2026, there for the MS7 cache only). reco.own_hits / sbt.own_hits time a track's hits as -L(plane -> B)/c + t_b
+    and reco.measure adds t_b to the track time, so the clock of every track is anchored at its start x0 (true time t0):
+        t_b = t0 + |B - x0| / c - t_ref,   t_ref = mean true arrival at B of the two pair tracks (t0 + |B - x0| / (beta c)).
+    For the scattered beam muon x0 is the interaction vertex, so its upstream hits (parent path) are at t0 - d/c.
+    Returns (t_b per track, t_ref per event); bin/sbt_prepare.py times the own SBT deposits from the same t_ref.
+    On only with VETO_COMMON_CLOCK=1 (the caches of the 2 % re-run, 4 Dec 2026, are made without it)."""
+    r = tr["row"][rows]
+    x0, b = tr["v"][rows], tr["b"][rows]
+    t0 = np.asarray(part["t0"], float)[r]
+    p = np.linalg.norm(tr["p"][rows], axis=1)
+    m = np.array([MASS.get(abs(int(c)), 0.13957) for c in part["pdg"][r]])
+    L = np.linalg.norm(b - x0, axis=1)
+    t_arr = t0 + L * np.hypot(p, m) / (p * C_M_NS)
+    in_pair = np.isin(rows, pair.ravel())
+    s = np.bincount(ev[in_pair], t_arr[in_pair], minlength=n_ev)
+    n = np.bincount(ev[in_pair], minlength=n_ev)
+    ref = np.divide(s, n, out=np.full(n_ev, np.nan), where=n > 0)
+    return np.nan_to_num(t0 + L / C_M_NS - ref[ev]), ref
+
+
 def parent_crossed(inter, sel, muons, design):
     """Truth (level c): the parent muon of each selected interaction crossed a plane upstream of the vertex."""
     mrow = inter["muon"][sel]
@@ -161,6 +192,16 @@ def parent_crossed(inter, sel, muons, design):
         _, _, _, ok = reco.true_crossing(tr, plane)
         hit |= ok & (plane.z < zint + 1e-3)      # a plane at the vertex counts (interactions in the plane)
     return hit
+
+
+CL90 = 2.30   # Poisson 90 % CL upper limit for 0 observed events
+
+
+def ul90(w):
+    """90 % CL upper limit [same units as w] when none of the weighted events w survives (Guglielmo 18 Nov 2026):
+    2.30 x the effective weight of one event, sum(w^2) / sum(w), of the sample before tagging."""
+    w = np.asarray(w, float)
+    return float(CL90 * (w ** 2).sum() / w.sum()) if len(w) and w.sum() > 0 else 0.0
 
 
 def bootstrap(w, groups, n_boot=200, rng=None):
@@ -190,13 +231,27 @@ def evaluate(inter, part, design, maps, cfg, rng, muons=None, levels=("a", "b"),
         sel, pair, vertex = sel[keep], pair[keep], vertex[keep]
     w15 = inter["weight"] * SPILLS_15Y
     survive = {}
+    strip_tagged = None
     if len(sel):
         trk, ev, z_a, z_b, _ = event_tracks(inter, tr, sel, pair, vertex, muons)
+        v0 = dict(vtx=vertex, pvis=tr["p"][pair[:, 0]] + tr["p"][pair[:, 1]])
+        scfg = getattr(design, "sbt", None)
+        if scfg and (scfg.get("selftag_hits") or scfg.get("zone_rule")):   # D19: the interaction's own LS deposits
+            from . import sbt_material
+            v0["sbt_hits"] = sbt_material.own_hits_from_part(sel, inter, part, tr, pair, scfg,
+                                                             np.random.default_rng(int(rng.integers(2 ** 31))), muons)
         for lev, z in (("a", z_a), ("b", z_b)):
             if lev in levels:
-                r = reco.run_events(trk, ev, z, design, maps, cfg, rng)
+                r = reco.run_events(trk, ev, z, design, maps, cfg, rng, v0=v0)
                 survive[lev] = ~r["vetoed"][:len(sel)]
         survive["c"] = ~parent_crossed(inter, sel, muons, design) if muons is not None else np.ones(len(sel), bool)
+        strips = getattr(design, "shield_strips", None)
+        if strips is not None and len(strips["stations"]):   # silicon strip stations at the MS7 exit (16 Nov 2026)
+            from . import shield_strips
+            st = shield_strips.tag_events(strips, part, inter["z"], None, sel, vertex, tr["p"][pair[:, 0]] + tr["p"][pair[:, 1]], rng)
+            strip_tagged = st["tagged"]
+            for lev in list(survive):
+                survive[lev] = survive[lev] & ~strip_tagged
     groups = inter["evt_n"] if "evt_n" in inter else np.arange(n_inter)
     diag = {}
     if len(sel) and muons is not None:           # why level b misses: per selected event
@@ -219,6 +274,10 @@ def evaluate(inter, part, design, maps, cfg, rng, muons=None, levels=("a", "b"),
         row = dict(interactions=float(w15[m_all].sum()), n_interactions=int(m_all.sum()),
                    selected=float(w15[sel][m_sel].sum()), n_selected=int(m_sel.sum()),
                    selected_err=bootstrap(w15[sel][m_sel], groups[sel][m_sel], rng=rng))
+        if strip_tagged is not None:
+            ws_ = w15[sel][m_sel]
+            row["strip_tagged_frac"] = float((ws_ * strip_tagged[m_sel]).sum() / max(ws_.sum(), 1e-300))
+            row["strip_tagged_15y"] = float((ws_ * strip_tagged[m_sel]).sum())
         for lev, s in survive.items():
             mm = m_sel & s
             row[f"survive_{lev}"] = float(w15[sel][mm].sum())
@@ -242,7 +301,7 @@ def evaluate(inter, part, design, maps, cfg, rng, muons=None, levels=("a", "b"),
 
 
 # ---------------------------------------------------------------- cached, for the objective
-DESIGN_FREE_CODES = (0, 1, 2)   # helium, air, wall (Mylar): drawn from the muon dataset alone, the same for every design
+DESIGN_FREE_CODES = (0, 1, 2, 8)   # helium, air, wall (Mylar): drawn from the muon dataset alone, the same for every design
 
 
 def prepare(inter, part, cfg, muons=None, codes=DESIGN_FREE_CODES, g4=None):
@@ -275,10 +334,21 @@ def prepare(inter, part, cfg, muons=None, codes=DESIGN_FREE_CODES, g4=None):
                event_zint=inter["z"][sel], event_muon=(inter["muon"][sel] if "muon" in inter else np.full(len(sel), -1)),
                interactions15={int(c): float(inter["weight"][inter["code"] == c].sum() * SPILLS_15Y) for c in codes})
     out["interactions15"] = np.array([out["interactions15"].get(c, 0.0) for c in codes])
+    out["event_inter"] = idx[sel]                         # row of each selected event in the input inter (D19: own deposits)
     out["codes"] = np.array(codes)
     if len(sel):
-        trk, ev, z_a, z_b, _ = event_tracks(inter, tr, sel, pair, vertex, muons)
+        trk, ev, z_a, z_b, rows_tr = event_tracks(inter, tr, sel, pair, vertex, muons)
         out.update({f"trk_{k}": v for k, v in trk.items()}, track_event=ev, track_z_a=z_a, track_z_b=z_b)
+        if os.environ.get("VETO_COMMON_CLOCK") == "1" and "t0" in part:     # ISSUES 11 (4 Dec 2026): t_b in every cache
+            out["trk_t_b"], out["event_t_ref"] = common_clock(part, tr, rows_tr, ev, pair, len(sel))
+        # for the shield-end strip stations (16 Nov 2026): vertex, visible momentum and the exit-plane hits of the products
+        from . import shield_strips
+        pos = np.full(n_inter, -1); pos[sel] = np.arange(len(sel))
+        he, hx, hy, htx, hty = shield_strips.exit_hits(part["int"], part["pdg"], part["p"], part["v"], slopes=True)
+        k = pos[he] >= 0
+        out.update(event_vtx=vertex, event_pvis=tr["p"][pair[:, 0]] + tr["p"][pair[:, 1]],
+                   strip_hit_event=pos[he[k]], strip_hit_x=hx[k], strip_hit_y=hy[k], strip_hit_tx=htx[k], strip_hit_ty=hty[k],
+                   strip_parent_row=np.full(len(sel), -1))      # set by the caller when the parents are MS7 muons
     return out
 
 
@@ -288,17 +358,51 @@ def veto(prep, design, maps, cfg, rng, level="b", muons=None):
     w, code, grp = prep["event_weight15"], prep["event_code"], prep["event_group"]
     n = len(w)
     surv = np.zeros(0, bool)
+    scfg = getattr(design, "sbt", None)
+    exists = np.ones(n, bool)
+    if "sbt_material" in prep:          # D19 (bin/sbt_prepare.py): the SBT material exists only where the design has SBT cells
+        from . import sbt as _sbt, sbt_material as _sm
+        _sm.register()                               # target names 9101-9104
+        if not scfg:
+            exists[:] = False
+        else:
+            ring = np.clip(np.searchsorted(_sbt.RING_EDGES, prep["event_zint"], side="right") - 1, 0, _sbt.N_RING - 1)
+            exists = np.isin(ring, scfg["cell_rings"])
+    exists_ring = exists.copy()
+    if "event_beyond_stop" in prep and scfg and scfg.get("shell_energy_loss"):   # D19: beyond the parent's stopping point
+        exists &= ~np.asarray(prep["event_beyond_stop"], bool)
     if n:
         trk = {k[4:]: prep[k] for k in prep if k.startswith("trk_")}
         z = prep["track_z_b" if level == "b" else "track_z_a"]
-        surv = ~reco.run_events(trk, prep["track_event"], z, design, maps, cfg, rng)["vetoed"][:n]
+        v0 = dict(vtx=prep["event_vtx"], pvis=prep["event_pvis"]) if "event_vtx" in prep else None
+        if v0 is not None and "sbt_dep_event" in prep and scfg and (scfg.get("selftag_hits") or scfg.get("zone_rule")):
+            from . import sbt_material
+            d = sbt_material.fired(dict(pid=prep["sbt_dep_event"], cell=prep["sbt_dep_cell"], edep=prep["sbt_dep_edep"],
+                                        t=prep["sbt_dep_t"]), scfg, np.random.default_rng(int(rng.integers(2 ** 31))))
+            v0["sbt_hits"] = dict(event=d["pid"].astype(np.int64), cell=d["cell"].astype(np.int64), t=d["t"])
+        surv = ~reco.run_events(trk, prep["track_event"], z, design, maps, cfg, rng, v0=v0)["vetoed"][:n]
+        strips = getattr(design, "shield_strips", None)
+        if strips is not None and len(strips["stations"]) and "event_vtx" in prep:     # shield-end strip stations
+            from . import shield_strips
+            if "strip_hit_tx" in prep:                    # layers: products back to each layer, parent muon upstream
+                hits = shield_strips.layer_hits(strips, prep["strip_hit_event"], prep["strip_hit_x"], prep["strip_hit_y"],
+                                                prep["strip_hit_tx"], prep["strip_hit_ty"], prep["event_zint"],
+                                                prep.get("strip_parent_row", np.full(n, -1)), rng)
+            else:                                         # older caches: exit-face hits only
+                hits = shield_strips.on_stations(strips, prep["strip_hit_event"], prep["strip_hit_x"], prep["strip_hit_y"], rng)
+            strips = dict(strips, random=getattr(cfg, "random_hits", False))
+            surv &= ~shield_strips.tag(strips, prep["event_vtx"], prep["event_pvis"], rng, hits=hits)["tagged"]
+    if n and not exists.all():                       # no SBT material there: those events do not exist for this design
+        w = np.where(exists, w, 0.0)
     out = {}
     for i, c in enumerate(prep["codes"]):
         m = code == c
-        out[CODE_NAMES[int(c)]] = dict(interactions=float(prep["interactions15"][i]), selected=float(w[m].sum()),
+        out[CODE_NAMES.get(int(c), str(int(c)))] = dict(interactions=float(prep["interactions15"][i]) * float(exists_ring.mean() if n else 1.0),
+                                       selected=float(w[m].sum()),
                                        n_selected=int(m.sum()), survive=float(w[m & surv].sum()),
                                        survive_err=bootstrap(w[m & surv], grp[m & surv], rng=rng),
                                        n_survive=int((m & surv).sum()))
     total = sum(r["survive"] for r in out.values())
     err = bootstrap(w[surv], grp[surv], rng=rng) if n else 0.0
-    return dict(per_target=out, total=float(total), total_err=float(err), n_events=int(n), n_survive=int(surv.sum()))
+    return dict(per_target=out, total=float(total), total_err=float(err), n_events=int(n), n_survive=int(surv.sum()),
+                ul90=(ul90(w[exists]) if n else 0.0) if not (n and (surv & exists).any()) else None)   # 90 % CL if none left

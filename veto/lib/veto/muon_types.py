@@ -21,9 +21,10 @@ A_TOLERANCE = 0.05            # [m] the z = 30.6 state is stored up to 2 cm afte
 BOUNCE_CUT = 0.5                # B more than this [m] off the straight line from A = bounced / scattered
 
 TYPES = {
-    0: "sst1_bounced",       # in SST1 acceptance, > 50 cm off its straight line (bounced off the cavern)
-    1: "sst1_selected",      # in SST1 acceptance, p > 1 GeV, reaches the timing detector (field map) inside it
-    2: "sst1_other",         # in SST1 acceptance, rest
+    0: "sst1_bounced",       # in SST1 acceptance or a good track, > 50 cm off its straight line (bounced off the cavern)
+    1: "sst1_selected",      # GOOD TRACK (since 2026-11-23): p > 1 GeV, inside the straw aperture at all 4 stations
+                             #   and reaches the timing detector (field map); SST1 itself not required (key name kept)
+    2: "sst1_other",         # in SST1 acceptance, not a good track
     3: "veto_only",          # crosses an SBT wall or the UBT window, misses the SST1 acceptance
     4: "rock_bounced",       # reaches z = 82 outside the acceptance, > 50 cm off its straight line
     5: "straight_past",      # reaches z = 82 outside the acceptance, close to its straight line
@@ -92,10 +93,11 @@ def muon_charge(d, idx=slice(None)):
 
 
 def timing_ok(b, pb, q):
-    """Tracks from their state b, pb (n, 3) at z ~ 82 m reach the timing detector inside its aperture (RK4 in the
-    spectrometer field map, lost in the magnet iron)."""
+    """GOOD-TRACK geometry of tracks from their state b, pb (n, 3) at z ~ 82 m: inside the straw aperture at all 4
+    stations (geometry.N_STATIONS_GOOD) and reaching the timing detector inside its aperture (RK4 in the spectrometer field map, lost in the
+    magnet iron); spectrometer.good_track_acceptance."""
     from . import spectrometer
-    return spectrometer.timing_acceptance(b, pb, q)[0]
+    return spectrometer.good_track_acceptance(b, pb, q)[0]
 
 
 def classify(d):
@@ -123,8 +125,8 @@ def classify(d):
         y_s = np.where(fwd, b[:, 1] + pb[:, 1] / pb[:, 2] * (geo.Z_SST1 - b[:, 2]), b[:, 1])
     off = np.where(reach_b & (pa[:, 2] > 0) & np.isfinite(off), off, np.inf)
     acc = reach_b & (np.abs(x_s) < geo.SST1_HALF_X) & (np.abs(y_s) < geo.SST1_HALF_Y)
-    good = acc & (p_b > 1) & fwd
-    if good.any():                                   # timing detector through the spectrometer field (A6)
+    good = reach_b & (p_b > 1) & fwd                 # good track: all 4 straw stations + timing (field, A6)
+    if good.any():
         g = np.nonzero(good)[0]
         good[g] = timing_ok(b[g], pb[g], muon_charge(d, g))
 
@@ -152,7 +154,7 @@ def classify(d):
     kind[reach_a & (walls != 0)] = 3
     kind[acc] = 2
     kind[good] = 1
-    kind[acc & (off > BOUNCE_CUT)] = 0
+    kind[(acc | good) & (off > BOUNCE_CUT)] = 0
     return dict(type=kind, walls=walls, kx=k[:, 0], ky=k[:, 1], kz=k[:, 2], off=off)
 
 

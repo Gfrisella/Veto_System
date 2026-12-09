@@ -1,5 +1,10 @@
 # veto — muon background for the SHiP veto system
 
+> **GOOD TRACK (since 23 Nov 2026, Guglielmo): p > 1 GeV, inside the straw aperture (|x| < 2, |y| < 3 m) at ALL 4
+> straw stations (82.08, 84.08, 91.08, 93.08 m) AND reaching the timing detector (5.5 x 6.5 m at 94.01 m), field map:
+> `spectrometer.good_track_acceptance`. "SST1 + timing" is NOT a good track - never use it again. Numbers quoted
+> before 23 Nov with "SST1 + timing acceptance" are the old definition and need a re-run.**
+
 A cleaned-up version of the analysis in the repository root (`analysis.ipynb`,
 `analysis_multifiles.ipynb`, `Optimization_SBT.ipynb`, `Analysis_*.py`,
 `Muon_Flames_rate.py`, `temp1.py`). Shared code is in `lib/veto`; every notebook
@@ -170,7 +175,7 @@ memory-maps its columns in place (no unpickling, no torch); a full pass takes ab
 | reaches z = 82 outside SST1, straight | 125 M | 2.7e9 | no |
 | reaches z = 82 outside SST1, bounced / scattered in the rock | 575 k | 1.8e7 | no |
 | crosses an SBT wall or the UBT window, misses SST1 (veto only) | 975 | 3.3e4 | no |
-| SST1 acceptance, p > 1 GeV and timing acceptance | 313 | 1.1e4 | yes, ~301 per file |
+| SST1 acceptance, p > 1 GeV and timing acceptance (OLD good-track definition, before 23 Nov 2026) | 313 | 1.1e4 | yes, ~301 per file |
 | SST1 acceptance, other | 688 | 9.6e3 | yes, ~723 per file |
 | SST1 acceptance, bounced off the cavern wall / floor | 287 | 8.4e3 | yes, ~299 per file |
 

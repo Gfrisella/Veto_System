@@ -98,14 +98,14 @@ def _classify_chunk(d, device):
     x_s = torch.where(fwd, b[:, 0] + pb[:, 0] / pb[:, 2] * (geo.Z_SST1 - b[:, 2]), b[:, 0])   # B -> SST1 (82.08)
     y_s = torch.where(fwd, b[:, 1] + pb[:, 1] / pb[:, 2] * (geo.Z_SST1 - b[:, 2]), b[:, 1])
     acc = reach_b & (x_s.abs() < geo.SST1_HALF_X) & (y_s.abs() < geo.SST1_HALF_Y)
-    good = acc & (p_b > 1) & fwd
+    good = reach_b & (p_b > 1) & fwd                # good track: all 4 straw stations + timing (field, A6)
     g = torch.nonzero(good).squeeze(1)
-    if len(g):                                      # timing detector through the spectrometer field (A6)
+    if len(g):
         q = mt.charge_from_pdg_column(np.asarray(d["pdg"])[g.cpu().numpy()]) if "pdg" in d else None
         if q is None:
             raise KeyError("muon_types_torch: a 'pdg' column is needed for the charge (ISSUES A6)")
         from . import spectrometer
-        ok_t = spectrometer.timing_acceptance(b[g].cpu().numpy(), pb[g].cpu().numpy(), q, device=device)[0]
+        ok_t = spectrometer.good_track_acceptance(b[g].cpu().numpy(), pb[g].cpu().numpy(), q, device=device)[0]
         good[g] = torch.as_tensor(ok_t, device=device)
 
     k = torch.full((n, 3), float("nan"), dtype=torch.float64, device=device)
@@ -141,7 +141,7 @@ def _classify_chunk(d, device):
     kind[reach_a & (walls != 0)] = 3
     kind[acc] = 2
     kind[good] = 1
-    kind[acc & (off > mt.BOUNCE_CUT)] = 0
+    kind[(acc | good) & (off > mt.BOUNCE_CUT)] = 0
     cpu = lambda x: x.cpu().numpy()
     return dict(type=cpu(kind), walls=cpu(walls), kx=cpu(k[:, 0]), ky=cpu(k[:, 1]), kz=cpu(k[:, 2]), off=cpu(off))
 

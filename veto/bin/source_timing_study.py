@@ -27,7 +27,8 @@ from pathlib import Path
 
 import numpy as np
 
-from veto import paths
+from veto import paths, weights
+from veto.config import POT_PER_SPILL
 
 import old_convention as oc                                          # bin/: the 2018 loss map, the file's selection
 import os
@@ -35,7 +36,7 @@ FVS_ROOT = os.environ.get("VETO_FVS", "/disk/users/sqasim/workspace/uzh/fast-vet
 
 FVS = Path(f"{FVS_ROOT}")          # read only: the original productions
 LOGP = np.arange(0.0, 2.81, 0.1)
-POT = 5e13
+POT = POT_PER_SPILL                 # muons per spill of 4e13 (was 5e13 until 2026-11-23)
 PCUT = 150.0
 PRODUCTIONS = {                                                      # tag: (component, p range)
     "tail2": ("tail", (PCUT, np.inf)),
@@ -71,11 +72,12 @@ def file_side():
     comp[np.abs(w - 7.6875) < 0.01] = 2
     comp[np.abs(w - 326.16) < 0.5] = 3
     comp[src == 1] = 0
+    fs = POT_PER_SPILL / weights.source_pot(path=str(paths.enriched_input_h5()))   # D13: the file's weights (5e13) -> 4e13
     out = {}
-    for c, name in enumerate(COMPONENTS):
+    for c, name in enumerate(COMPONENTS):          # components from the raw weight values, then rescaled
         m = comp == c
         s1, s2, n = hist(p[m], w[m])
-        out[name] = dict(s1=s1, s2=s2, rows=n)
+        out[name] = dict(s1=s1 * fs, s2=s2 * fs ** 2, rows=n)
     return out
 
 

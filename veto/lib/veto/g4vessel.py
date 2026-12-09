@@ -10,6 +10,7 @@ spectrometer field and is lost in the magnet iron (|B| > spectrometer.YOKE_B).
     tracks_from_g4(res, part, n_inter)  charged tracks at SST1 in interactions.charged_tracks' format
 """
 
+import os
 import sys
 
 import numpy as np
@@ -23,14 +24,29 @@ Z_WORLD = (geo.Z_STATE_A - 1.6, geo.Z_TIMING + 1.0)   # 29.0 .. 95.0 m: from beh
 E_CUT = 0.1                           # GeV kinetic: below it a particle is not followed
 
 
+def module(retries=6):
+    """Import cpp/build[_ship]/g4vessel (loads the Geant4 libraries). ISSUES D15: call it in the parent before forking
+    the workers so they inherit the libraries instead of each loading them from CVMFS; import retried with backoff."""
+    import importlib
+    import time
+    for d in (paths.cpp_build(), paths.PROJECT_DIR / "cpp" / "build_ship"):
+        if str(d) not in sys.path:
+            sys.path.insert(0, str(d))
+    for k in range(retries + 1):
+        try:
+            return importlib.import_module("g4vessel")
+        except ImportError as e:
+            if k == retries or "No module named" in str(e):
+                raise
+            print(f"[pid {os.getpid()}] import g4vessel failed ({e}); retry {k + 1}/{retries}", file=sys.stderr, flush=True)
+            time.sleep(min(30.0, 0.5 * 2 ** k))
+
+
 def init(seed, e_cut=E_CUT, field=True, planes=PLANES):
     """Import and initialise cpp/build/g4vessel with the veto geometry."""
     # cpp/build: the container build (bin/g4.sh, Geant4 11.2.2); cpp/build_ship: host python + SHiP CVMFS Geant4 10.7.3
     # (bin/g4ship.sh). The Python-version suffix of the .so picks the right one.
-    for d in (paths.cpp_build(), paths.PROJECT_DIR / "cpp" / "build_ship"):
-        if str(d) not in sys.path:
-            sys.path.insert(0, str(d))
-    import g4vessel
+    g4vessel = module()
     from fastveto import vessel as V
     if field:
         f = spectrometer.field_map()
@@ -74,8 +90,10 @@ def transport_parts(g4, part, inters):
 def tracks_from_g4(g, part, charge):
     """Charged tracks of the Geant4-transported interactions in interactions.charged_tracks' format.
     g: the saved crossings (transport_parts, concatenated); part: the fastveto part table; charge: pdg -> charge.
-    A track = a charged particle crossing SST1 (plane 0); good = in the SST1 acceptance, p > 1 GeV and the same
-    Geant4 track crosses the timing detector (plane 1) inside it. v = the production point of its origin particle
+    A track = a charged particle crossing the SST1 plane (plane 0, any x, y); good = GOOD TRACK (since 2026-11-23):
+    p > 1 GeV, inside the straw aperture at all 4 stations (counted by field-map transport from its Geant4 SST1
+    state, spectrometer.good_track_acceptance; the planes SST2-4 are not recorded) and the same Geant4 track crosses the
+    timing detector (plane 1) inside it. v = the production point of its origin particle
     (a decay product keeps its ancestor's: the kink is not modelled in the reco); secondaries (row -1) start at
     their SST1 point."""
     q_all = charge(g["pdg"])
@@ -91,6 +109,11 @@ def tracks_from_g4(g, part, charge):
     v = np.where((row >= 0)[:, None], part["v"][np.maximum(row, 0)], b)
     beam = np.where(row >= 0, part["beam"][np.maximum(row, 0)], False)
     acc = (np.abs(b[:, 0]) < geo.SST1_HALF_X) & (np.abs(b[:, 1]) < geo.SST1_HALF_Y)
-    good = acc & (np.linalg.norm(p, axis=1) > 1) & reach_td
+    good = (np.linalg.norm(p, axis=1) > 1) & reach_td
+    if good.any():                                   # all 4 straw stations (field map from the Geant4 SST1 state)
+        from . import spectrometer
+        gi = np.nonzero(good)[0]
+        n_st = spectrometer.good_track_acceptance(b[gi], p[gi], q_all[s1][gi])[1]
+        good[gi] = n_st >= geo.N_STATIONS_GOOD
     return dict(row=row, inter=g["inter"][s1].astype(np.int64), q=q_all[s1], beam=beam.astype(bool), v=v, p=p, b=b,
                 acc=acc, good=good)

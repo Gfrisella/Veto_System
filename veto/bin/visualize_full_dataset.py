@@ -16,7 +16,7 @@ Dashed straight lines from A are hidden by default and stop at the |x|, |y| = 10
 Types (exclusive, first match wins):
   bounced back into SST1 acceptance                in acceptance at z = 82 but > 50 cm off the straight
                                                    line from A: scattered off the cavern wall (-x side)
-  SST1 acceptance, p > 1 GeV & timing acceptance   the inputs of the pair background
+  good track: p > 1 GeV, all 4 straw stations + timing   the inputs of the pair background
   SST1 acceptance, other                           |x| < 2, |y| < 3 at z = 82
   enters vessel through SBT wall                   straight line from A crosses a lateral wall
   enters vessel through UBT window                 straight line from A crosses the entrance window
@@ -66,7 +66,7 @@ BOUNCE_CUT = 0.5
 # name, colour, draw all (None) or a sample
 TYPES = [
     ("bounced back into SST1 acceptance (> 50 cm off its straight line)", "#9400d3", None),
-    ("SST1 acceptance, p > 1 GeV & timing acceptance", "#d62728", None),
+    ("good track: p > 1 GeV, all 4 straw stations + timing", "#d62728", None),
     ("SST1 acceptance, other", "#ff9896", None),
     ("enters vessel through SBT wall", "#1f77b4", None),
     ("enters vessel through UBT window", "#ff7f0e", None),
@@ -89,8 +89,8 @@ def classify(d):
         x_s = np.where(fwd, d["x1"] + d["px1"] / d["pz1"] * (geo.Z_SST1 - d["z1"]), d["x1"])
         y_s = np.where(fwd, d["y1"] + d["py1"] / d["pz1"] * (geo.Z_SST1 - d["z1"]), d["y1"])
     acc = reach_b & (np.abs(x_s) < geo.SST1_HALF_X) & (np.abs(y_s) < geo.SST1_HALF_Y)
-    good = acc & (p1 > 1) & fwd
-    g = np.nonzero(good)[0]                # timing detector through the spectrometer field (ISSUES A6)
+    good = reach_b & (p1 > 1) & fwd       # good track: all 4 straw stations + timing (field, A6; mt.timing_ok)
+    g = np.nonzero(good)[0]
     if "pdg" in d and len(g):
         good[g] = mt.timing_ok(np.stack([d["x1"][g], d["y1"][g], d["z1"][g]], 1),
                                np.stack([d["px1"][g], d["py1"][g], d["pz1"][g]], 1), mt.charge_from_pdg_column(d["pdg"][g]))
@@ -111,7 +111,7 @@ def classify(d):
     kind[face >= 2] = 3
     kind[acc] = 2
     kind[good] = 1
-    kind[acc & (off > BOUNCE_CUT)] = 0
+    kind[(acc | good) & (off > BOUNCE_CUT)] = 0
     return kind
 
 

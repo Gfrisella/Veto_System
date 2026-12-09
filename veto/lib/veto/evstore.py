@@ -187,7 +187,36 @@ def read(directory):
     d = Path(directory)
     meta = json.load(open(d / "meta.json"))
     ev = dict(np.load(d / "events.npz")); tr = dict(np.load(d / "tracks.npz"))
+    if meta.get("reference") == "interaction vertex" and "t0" in tr and not meta.get("t0_root_flight"):
+        tr["t0"] = root_flight_t0(ev, tr)
     return meta, ev, tr
+
+
+def root_flight_t0(ev, tr):
+    """ISSUES 11 (6 Dec 2026): bin/evstore_build.py apply() gave every root the interaction time, also the roots that
+    start displaced (products of V0 / pi0 decayed inside the DIS library, e.g. Lambda -> p pi 4.7 m downstream): their
+    pair then arrived early on the common clock. Displaced roots get t0 += |x0 - vertex| / c (light speed of the decayed
+    parent), carried to all their descendants. Returns the corrected t0."""
+    t0 = np.asarray(tr["t0"], float).copy()
+    e = np.asarray(tr["event"]); par = np.asarray(tr["parent"], np.int64)
+    if not len(e):
+        return t0
+    eo = np.argsort(ev["event"], kind="stable")
+    evi = eo[np.searchsorted(np.asarray(ev["event"])[eo], e)]
+    vx = np.stack([np.asarray(ev[c], float)[evi] for c in "xyz"], 1)
+    x0 = np.stack([np.asarray(tr[c], float) for c in ("x0", "y0", "z0")], 1)
+    off = np.where(par < 0, np.linalg.norm(x0 - vx, axis=1) / C_LIGHT, 0.0)
+    # parent = track index within the event (rows of one event contiguous, in track order)
+    first = np.r_[0, np.nonzero(np.diff(e))[0] + 1]
+    start = np.repeat(first, np.diff(np.r_[first, len(e)]))
+    prow = np.where(par >= 0, start + par, -1)
+    for _ in range(12):                              # descendants inherit their root's offset (max_gen 6)
+        child = prow >= 0
+        new = np.where(child, off[np.maximum(prow, 0)], off)
+        if np.array_equal(new, off):
+            break
+        off = new
+    return t0 + off
 
 
 def to_fastveto(ev, tr):
@@ -203,6 +232,8 @@ def to_fastveto(ev, tr):
     keep = (tr["end"] == END_SST1) | ((tr["end"] != END_DECAY) & (tr["end"] != END_FORCED))
     part = dict(int=row[keep], pdg=np.asarray(tr["pdg"])[keep], p=np.concatenate([p, E[:, None]], 1)[keep],
                 v=np.stack([tr["x0"], tr["y0"], tr["z0"]], 1).astype(float)[keep], beam=np.asarray(tr["beam"], bool)[keep])
+    if "t0" in tr:                                   # start time (interactions.common_clock, VETO_COMMON_CLOCK=1)
+        part["t0"] = np.asarray(tr["t0"], float)[keep]
     return inter, part
 
 

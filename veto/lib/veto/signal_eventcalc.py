@@ -16,6 +16,7 @@ sum(weight) per benchmark = EventCalc's N_ev_tot. For efficiencies use weight (o
 """
 
 import json
+import os
 from pathlib import Path
 
 import numpy as np
@@ -23,7 +24,11 @@ import numpy as np
 from . import paths
 from .io import open_store
 
-STORE = paths.PROJECT_DIR / "data" / "signal" / "eventcalc"
+_SIG = paths.PROJECT_DIR / "data" / "signal"
+STORE = Path(os.environ.get("VETO_SIGNAL_STORE", _SIG / "eventcalc_dcdcfc1" if (_SIG / "eventcalc_dcdcfc1").exists()
+                            else _SIG / "eventcalc"))   # B4 done 12 Nov 2026: the regenerated set is the default
+# ISSUES B4 (11 Nov 2026): the regenerated set (EventCalc dcdcfc1, decay volume = FairShip vessel, LLP from the target)
+# is imported to data/signal/eventcalc_dcdcfc1 by bin/eventcalc_b4.sh; set VETO_SIGNAL_STORE there (or move it here).
 
 
 def store_dir() -> Path:
@@ -126,12 +131,12 @@ def production_point():
 
 # ---------------------------------------------------------------- B4: the signal model of the optimisation (2026-11-05)
 BENCHMARK_SET = {"HNL-mu_m1_ct100": 1.0, "Dark-photons_m0.9_ct100": 1.0, "Scalar-mixing_m2_ct100": 1.0,
-                 "ALP-fermion_m1_ct100": 1.0}   # name: weight of its signal loss in the average (Guglielmo: weighted set)
+                 "ALP-fermion_m1_ct100": 1.0}   # name: weight of its signal loss in the average; EQUAL weights (Guglielmo, ISSUES B4, 11 Nov 2026)
 
 
 def selected_signal(name, cfg, rng, n_max=None):
     """EventCalc decays of one benchmark through the same selection as every sample: charged tracks from the decay
-    vertex (straight to SST1, timing detector through the field), pairs of good tracks (opposite charge, DOCA < 2 cm,
+    vertex (straight to SST1, timing detector through the field), pairs of good tracks (opposite charge, DOCA < config.DOCA_MAX = 1 cm by default since 25 Nov 2026,
     vertex in the vessel, true IP < IP_PRECUT), measured IP < cfg.ip_max (10 cm full / 2.5 m partial) and at most
     cfg.max_tracks tracks in SST1. Returns (tracks in reco's signal format: bx.. bpz, vx vy vz; z_vertex per row; event
     per row; event weight per selected event; acceptance dict). n_max: at most this many decays (weighted draw)."""
@@ -153,10 +158,10 @@ def selected_signal(name, cfg, rng, n_max=None):
     in_vessel = np.asarray(ev["in_vessel"]).astype(bool)[pick]
     b = vtx + mom / mom[:, 2:3] * (geo.Z_SST1 - vtx[:, 2:3])
     acc = (np.abs(b[:, 0]) < geo.SST1_HALF_X) & (np.abs(b[:, 1]) < geo.SST1_HALF_Y)
-    good = acc & (np.linalg.norm(mom, axis=1) > 1)
+    good = np.linalg.norm(mom, axis=1) > 1          # good track: p > 1, all 4 straw stations + timing detector
     g = np.nonzero(good)[0]
     if len(g):
-        good[g] = spectrometer.timing_acceptance(b[g], mom[g], q[g])[0]
+        good[g] = spectrometer.good_track_acceptance(b[g], mom[g], q[g])[0]
     good &= in_vessel[inter]
     tr = dict(row=np.arange(len(q)), inter=inter, q=q, beam=np.zeros(len(q), bool), v=vtx, p=mom, b=b, acc=acc, good=good)
     sel, pair, vertex = ix.select(tr, len(pick), cfg=cfg, rng=rng)
